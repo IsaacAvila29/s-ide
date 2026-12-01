@@ -1,0 +1,3 @@
+fnmain() {
+    println!("¡Hola, mundo!");
+}

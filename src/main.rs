@@ -1,0 +1,90 @@
+mod claude;
+mod diff_view;
+mod editor;
+mod editor_ops;
+mod editors;
+mod explorer;
+mod file_menu;
+mod format;
+mod fsops;
+mod ghost;
+mod git;
+mod inline_chat;
+mod keymap;
+mod layout;
+mod lsp;
+mod palette;
+mod picker;
+mod recent;
+mod sidebar;
+mod source_control;
+mod statusbar;
+mod syntax;
+mod terminal;
+mod workspace;
+
+use gpui::{App, AppContext, Bounds, WindowBounds, WindowOptions, px, size};
+use std::path::PathBuf;
+use workspace::Workspace;
+
+/// Si existe, S-IDE se queda en primer plano en vez de soltar la terminal.
+const FOREGROUND_VAR: &str = "SIDE_FOREGROUND";
+
+/// Como `code .`: relanza S-IDE en segundo plano, en su propio grupo de procesos (así
+/// ni Ctrl-C ni cerrar la terminal lo matan), y devuelve la terminal enseguida.
+fn detach() -> bool {
+    use std::os::unix::process::CommandExt;
+    use std::process::{Command, Stdio};
+    let Ok(exe) = std::env::current_exe() else { return false };
+    Command::new(exe)
+        .args(std::env::args_os().skip(1))
+        .env(FOREGROUND_VAR, "1")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .process_group(0)
+        .spawn()
+        .is_ok()
+}
+
+fn main() {
+    if std::env::var_os(FOREGROUND_VAR).is_none() && detach() {
+        return;
+    }
+
+    // `side [carpeta]` abre esa carpeta. Sin argumento: la carpeta actual si es un
+    // repositorio (lanzado desde una terminal), si no el último proyecto abierto.
+    // La ruta se canonicaliza para que `side .` tenga nombre y se guarde bien en recientes.
+    let argument = std::env::args().nth(1).map(|arg| {
+        let path = std::path::PathBuf::from(arg);
+        std::fs::canonicalize(&path).unwrap_or(path)
+    });
+    let current = std::env::current_dir().ok().filter(|dir| git::is_repository(dir));
+    let start_dir = argument.or(current).or_else(|| recent::load().into_iter().next());
+
+    gpui_kit::application().with_assets(gpui_kit::assets::Assets).run(move |cx: &mut App| {
+        gpui_kit::init(cx);
+        syntax::init();
+        ghost::load();
+        format::load();
+        palette::apply(palette::saved(), cx);
+        keymap::init(cx);
+
+        open_workspace_window(start_dir, cx);
+        cx.activate(true);
+    });
+}
+
+/// Abre una ventana de S-IDE con su propio espacio de trabajo. Sin carpeta, la ventana
+/// arranca ofreciendo elegir proyecto (como la ventana nueva de VSCode, ⇧⌘N).
+pub fn open_workspace_window(start_dir: Option<PathBuf>, cx: &mut App) {
+    let bounds = Bounds::centered(None, size(px(1440.0), px(860.0)), cx);
+    let options = WindowOptions {
+        window_bounds: Some(WindowBounds::Windowed(bounds)),
+        ..Default::default()
+    };
+    gpui_kit::open_window(options, cx, |window, cx| {
+        cx.new(|cx| Workspace::new(start_dir, window, cx))
+    })
+    .expect("no se pudo abrir la ventana");
+}
