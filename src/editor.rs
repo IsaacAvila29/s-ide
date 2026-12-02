@@ -148,7 +148,11 @@ impl EditorPane {
 
         Ok(cx.new(|cx| {
             let state = cx.new(|cx| {
-                EditorState::new(window, cx).language(language).default_value(text.clone())
+                // Sin ajuste de línea: el código conserva su formato y se desplaza en horizontal.
+                EditorState::new(window, cx)
+                    .language(language)
+                    .soft_wrap(false)
+                    .default_value(text.clone())
             });
             let changes = cx.subscribe(&state, |this: &mut Self, _, event: &InputEvent, cx| {
                 if matches!(event, InputEvent::Change) {

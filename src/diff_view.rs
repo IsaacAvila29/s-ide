@@ -3,8 +3,8 @@
 use std::{path::PathBuf, rc::Rc};
 
 use gpui::{
-    App, Context, EventEmitter, FocusHandle, Focusable, SharedString, Window, div, prelude::*, px,
-    uniform_list,
+    App, Context, EventEmitter, FocusHandle, Focusable, ListHorizontalSizingBehavior, SharedString,
+    Window, div, prelude::*, px, uniform_list,
 };
 
 use crate::{
@@ -114,11 +114,17 @@ impl Render for DiffView {
                 .text_color(palette::removed())
                 .child(error.clone())
                 .into_any_element(),
-            None => uniform_list("diff-lines", lines.len(), move |range, _, _| {
-                range.map(|index| render_line(&lines[index])).collect()
-            })
-            .flex_1()
-            .into_any_element(),
+            None => {
+                // La lista mide una sola fila para saber cuánto se puede desplazar en horizontal.
+                let widest = widest_line(&lines);
+                uniform_list("diff-lines", lines.len(), move |range, _, _| {
+                    range.map(|index| render_line(&lines[index])).collect()
+                })
+                .with_width_from_item(widest)
+                .with_horizontal_sizing_behavior(ListHorizontalSizingBehavior::Unconstrained)
+                .flex_1()
+                .into_any_element()
+            }
         };
 
         div()
@@ -181,6 +187,16 @@ impl Render for DiffView {
     }
 }
 
+/// Los tabuladores se ven a cuatro espacios, como en el editor.
+fn display_text(line: &DiffLine) -> String {
+    line.text.replace('\t', "    ")
+}
+
+/// Índice de la línea que se ve más larga.
+fn widest_line(lines: &[DiffLine]) -> Option<usize> {
+    (0..lines.len()).max_by_key(|index| display_text(&lines[*index]).chars().count())
+}
+
 fn render_line(line: &DiffLine) -> gpui::AnyElement {
     let number = |n: Option<usize>| {
         div()
@@ -199,8 +215,7 @@ fn render_line(line: &DiffLine) -> gpui::AnyElement {
         DiffLineKind::Note => ("", palette::text_muted(), None),
         DiffLineKind::Context => (" ", palette::text(), None),
     };
-    // Los tabuladores se ven a cuatro espacios, como en el editor.
-    let text = line.text.replace('\t', "    ");
+    let text = display_text(line);
     div()
         .flex()
         .h(px(palette::mono_size() * 1.5))
@@ -211,6 +226,21 @@ fn render_line(line: &DiffLine) -> gpui::AnyElement {
         .child(number(line.old))
         .child(number(line.new))
         .child(div().flex_none().w(px(16.0)).text_color(palette::text_muted()).child(sign))
-        .child(div().flex_1().min_w_0().overflow_hidden().child(text))
+        .child(div().flex_none().pr_4().child(text))
         .into_any_element()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn line(text: &str) -> DiffLine {
+        DiffLine { kind: DiffLineKind::Context, old: None, new: None, text: text.to_string() }
+    }
+
+    #[test]
+    fn widest_line_counts_tabs_as_four_spaces() {
+        assert_eq!(widest_line(&[line("abcdef"), line("\t\tx"), line("ab")]), Some(1));
+        assert_eq!(widest_line(&[]), None);
+    }
 }
