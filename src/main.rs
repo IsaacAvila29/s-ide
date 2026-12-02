@@ -73,8 +73,26 @@ fn main() {
 
         open_workspace_window(start_dir, cx);
         cx.activate(true);
+        show_build_number();
     });
 }
+
+/// Pone el número de compilación (ver `build.rs`) en la insignia del icono del Dock.
+#[cfg(target_os = "macos")]
+fn show_build_number() {
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::NSApplication;
+    use objc2_foundation::NSString;
+
+    let Some(main_thread) = MainThreadMarker::new() else {
+        return;
+    };
+    let label = NSString::from_str(env!("SIDE_BUILD_NUMBER"));
+    NSApplication::sharedApplication(main_thread).dockTile().setBadgeLabel(Some(&label));
+}
+
+#[cfg(not(target_os = "macos"))]
+fn show_build_number() {}
 
 /// Abre una ventana de S-IDE con su propio espacio de trabajo. Sin carpeta, la ventana
 /// arranca ofreciendo elegir proyecto (como la ventana nueva de VSCode, ⇧⌘N).
