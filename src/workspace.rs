@@ -1857,7 +1857,14 @@ impl Render for Workspace {
                 .visible(self.sidebar_visible)
                 .child(self.render_sidebar(cx));
             let editors = self.render_editors(cx);
-            if self.terminal_bottom {
+            // Sin archivos abiertos, las terminales ocupan todo el espacio junto a la barra
+            // lateral; el editor vuelve en cuanto se abre algo.
+            let no_tabs = self.active_agent().is_none_or(|agent| agent.tabs().next().is_none());
+            if no_tabs && self.terminal_visible {
+                h_resizable("columns-terminals-only")
+                    .child(sidebar)
+                    .child(resizable_panel().size_range(px(280.0)..Pixels::MAX).child(terminals))
+            } else if self.terminal_bottom {
                 // Como el panel de VSCode: editor arriba, terminales abajo.
                 h_resizable("columns-bottom").child(sidebar).child(
                     resizable_panel().size_range(px(260.0)..Pixels::MAX).child(

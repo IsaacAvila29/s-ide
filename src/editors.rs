@@ -8,7 +8,7 @@ use gpui_kit::component::{h_resizable, resizable_panel};
 
 use crate::{
     file_menu::Target,
-    ghost, palette,
+    ghost, icons, palette,
     workspace::{TabView, Workspace},
 };
 
@@ -85,6 +85,8 @@ impl Workspace {
                     .bg(palette::editor_bg())
                     .border_l_1()
                     .border_color(palette::border())
+                    .overflow_hidden()
+                    .text_center()
                     .text_color(palette::text_muted())
                     .capture_any_mouse_down(cx.listener(move |this, _, _, cx| {
                         this.set_active_group(group, cx)
@@ -154,6 +156,7 @@ impl Workspace {
                             this.close_editor(group, index, window, cx)
                         }),
                     )
+                    .child(icons::icon(icons::file_icon(path.rsplit('/').next().unwrap_or(&path))))
                     .child(div().truncate().child(title))
                     .child(
                         div()

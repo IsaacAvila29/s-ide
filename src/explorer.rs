@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use gpui::{AnyElement, Context, Hsla, MouseButton, MouseDownEvent, div, prelude::*, px};
 
-use crate::{file_menu::Target, git::ChangeKind, palette, workspace::Workspace};
+use crate::{file_menu::Target, git::ChangeKind, icons, palette, workspace::Workspace};
 
 #[derive(Debug, PartialEq)]
 pub(crate) struct TreeRow {
@@ -115,6 +115,10 @@ impl Workspace {
                     (true, false) => "▸",
                     (false, _) => "",
                 };
+                let icon = match row.is_dir {
+                    true => icons::folder_icon(&row.name, agent.expanded.contains(&row.path)),
+                    false => icons::file_icon(&row.name),
+                };
                 let path = row.path.clone();
                 let is_dir = row.is_dir;
 
@@ -155,6 +159,7 @@ impl Workspace {
                             .text_color(palette::text_muted())
                             .child(marker),
                     )
+                    .child(icons::icon(icon))
                     .child(div().flex_1().min_w_0().truncate().child(row.name))
                     .children(kind.map(|kind| {
                         div().flex_none().text_xs().child(kind.letter())

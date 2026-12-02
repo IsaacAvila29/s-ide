@@ -313,6 +313,69 @@ struct BackgroundRect {
     color: Hsla,
 }
 
+/// Carácter de bloque (U+2580–U+259F) pintado como rectángulos que llenan la celda.
+struct BlockMark {
+    row: usize,
+    col: usize,
+    color: Hsla,
+    rects: Vec<CellRect>,
+}
+
+/// Rectángulo dentro de una celda, en fracciones de su ancho y alto.
+#[derive(Debug, PartialEq, Clone, Copy)]
+struct CellRect {
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+}
+
+const fn rect(x: f32, y: f32, w: f32, h: f32) -> CellRect {
+    CellRect { x, y, w, h }
+}
+
+/// Los elementos de bloque se dibujan a mano, como en Alacritty o VSCode: con la fuente
+/// el glifo es más bajo que la línea y quedan huecos entre filas (los logos en arte de
+/// bloques, como el de Claude Code, se ven cortados). Devuelve los rectángulos y la
+/// opacidad (las sombras ░▒▓ son el bloque lleno con transparencia).
+fn block_element(ch: char) -> Option<(Vec<CellRect>, f32)> {
+    const UL: CellRect = rect(0.0, 0.0, 0.5, 0.5);
+    const UR: CellRect = rect(0.5, 0.0, 0.5, 0.5);
+    const LL: CellRect = rect(0.0, 0.5, 0.5, 0.5);
+    const LR: CellRect = rect(0.5, 0.5, 0.5, 0.5);
+    const FULL: CellRect = rect(0.0, 0.0, 1.0, 1.0);
+    let eighths = |n: u32| n as f32 / 8.0;
+    let rects = match ch {
+        '▀' => vec![rect(0.0, 0.0, 1.0, 0.5)],
+        // ▁▂▃▄▅▆▇: mitad inferior en octavos.
+        '\u{2581}'..='\u{2587}' => {
+            let h = eighths(ch as u32 - 0x2580);
+            vec![rect(0.0, 1.0 - h, 1.0, h)]
+        }
+        '█' => vec![FULL],
+        // ▉▊▋▌▍▎▏: mitad izquierda, de 7/8 a 1/8.
+        '\u{2589}'..='\u{258F}' => vec![rect(0.0, 0.0, eighths(0x2590 - ch as u32), 1.0)],
+        '▐' => vec![rect(0.5, 0.0, 0.5, 1.0)],
+        '░' => return Some((vec![FULL], 0.25)),
+        '▒' => return Some((vec![FULL], 0.5)),
+        '▓' => return Some((vec![FULL], 0.75)),
+        '▔' => vec![rect(0.0, 0.0, 1.0, 0.125)],
+        '▕' => vec![rect(0.875, 0.0, 0.125, 1.0)],
+        '▖' => vec![LL],
+        '▗' => vec![LR],
+        '▘' => vec![UL],
+        '▙' => vec![UL, LL, LR],
+        '▚' => vec![UL, LR],
+        '▛' => vec![UL, UR, LL],
+        '▜' => vec![UL, UR, LR],
+        '▝' => vec![UR],
+        '▞' => vec![UR, LL],
+        '▟' => vec![UR, LL, LR],
+        _ => return None,
+    };
+    Some((rects, 1.0))
+}
+
 struct CursorMark {
     row: usize,
     col: usize,
@@ -324,6 +387,7 @@ struct Frame {
     origin: Point<Pixels>,
     cell: gpui::Size<Pixels>,
     backgrounds: Vec<BackgroundRect>,
+    blocks: Vec<BlockMark>,
     lines: Vec<(usize, usize, ShapedLine)>,
     cursor: Option<CursorMark>,
     focused: bool,
@@ -365,6 +429,7 @@ fn build_frame(
 
     let mut spans: Vec<Span> = Vec::new();
     let mut backgrounds: Vec<BackgroundRect> = Vec::new();
+    let mut blocks: Vec<BlockMark> = Vec::new();
     let cursor;
 
     {
@@ -435,6 +500,14 @@ fn build_frame(
             let ch = if flags.contains(Flags::HIDDEN) { ' ' } else { cell_ref.c };
             let blank = ch == ' ' && !style.underline && !style.strikeout;
 
+            if let Some((rects, alpha)) = block_element(ch) {
+                if let Some(span) = open.take() {
+                    spans.push(span);
+                }
+                blocks.push(BlockMark { row, col, color: fg.opacity(alpha), rects });
+                continue;
+            }
+
             // Un tramo continúa mientras siga en la misma fila, sea contiguo y no cambie
             // de estilo. Tras un carácter no ASCII se corta, para que una fuente de
             // respaldo con otro ancho no descuadre el resto de la fila.
@@ -499,7 +572,7 @@ fn build_frame(
         })
         .collect();
 
-    Frame { origin, cell, backgrounds, lines, cursor, focused }
+    Frame { origin, cell, backgrounds, blocks, lines, cursor, focused }
 }
 
 fn paint_frame(
@@ -533,6 +606,21 @@ fn paint_frame(
                 size(cell.width * rect.cols.len() as f32, cell.height),
             );
             window.paint_quad(fill(rect_bounds, rect.color));
+        }
+
+        // Bordes ajustados a píxeles del dispositivo: bloques contiguos no dejan costuras.
+        let scale = window.scale_factor();
+        let snap = |value: Pixels| px((f32::from(value) * scale).round() / scale);
+        for block in &frame.blocks {
+            let origin = cell_origin(block.row, block.col);
+            for part in &block.rects {
+                let left = snap(origin.x + cell.width * part.x);
+                let top = snap(origin.y + cell.height * part.y);
+                let right = snap(origin.x + cell.width * (part.x + part.w));
+                let bottom = snap(origin.y + cell.height * (part.y + part.h));
+                let bounds = Bounds::new(point(left, top), size(right - left, bottom - top));
+                window.paint_quad(fill(bounds, block.color));
+            }
         }
 
         for (row, col, line) in &frame.lines {
@@ -642,5 +730,24 @@ impl InputHandler for TerminalInput {
         _: &mut App,
     ) -> Option<usize> {
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn draws_block_elements_as_cell_rects() {
+        assert_eq!(block_element('█'), Some((vec![rect(0.0, 0.0, 1.0, 1.0)], 1.0)));
+        assert_eq!(block_element('▐'), Some((vec![rect(0.5, 0.0, 0.5, 1.0)], 1.0)));
+        assert_eq!(block_element('▄'), Some((vec![rect(0.0, 0.5, 1.0, 0.5)], 1.0)));
+        assert_eq!(block_element('▌'), Some((vec![rect(0.0, 0.0, 0.5, 1.0)], 1.0)));
+        assert_eq!(block_element('▏'), Some((vec![rect(0.0, 0.0, 0.125, 1.0)], 1.0)));
+        assert_eq!(block_element('▁'), Some((vec![rect(0.0, 0.875, 1.0, 0.125)], 1.0)));
+        assert_eq!(block_element('▛').map(|(rects, _)| rects.len()), Some(3));
+        assert_eq!(block_element('▒').map(|(_, alpha)| alpha), Some(0.5));
+        assert_eq!(block_element('a'), None);
+        assert_eq!(block_element('─'), None);
     }
 }

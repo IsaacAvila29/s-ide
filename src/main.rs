@@ -9,6 +9,7 @@ mod format;
 mod fsops;
 mod ghost;
 mod git;
+mod icons;
 mod inline_chat;
 mod keymap;
 mod layout;
