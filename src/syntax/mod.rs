@@ -6,12 +6,17 @@
 //! JavaScript o TypeScript trae reglas para JSX. Aquí se registran consultas completas:
 //! las de `gpui-kit` (copiadas de `gpui-component`, licencia Apache-2.0) más las de JSX.
 
+pub mod brackets;
+
 use gpui_kit::component::highlighter::{LanguageConfig, LanguageRegistry};
 
 const TYPESCRIPT: &str = include_str!("typescript.scm");
 const JAVASCRIPT: &str = include_str!("javascript.scm");
 const INJECTIONS: &str = include_str!("injections.scm");
 const JSX: &str = include_str!("jsx.scm");
+const VSCODE: &str = include_str!("vscode.scm");
+/// `void` como tipo sigue siendo un tipo (la gramática de JavaScript no tiene este nodo).
+const VSCODE_TYPES: &str = "(predefined_type) @type";
 
 /// Lenguajes que pueden ir incrustados (CSS o HTML en plantillas, JSDoc...).
 fn injection_languages() -> Vec<gpui::SharedString> {
@@ -20,12 +25,17 @@ fn injection_languages() -> Vec<gpui::SharedString> {
         .to_vec()
 }
 
+/// Para `.ts`: la gramática sin JSX.
+fn typescript_query() -> String {
+    format!("{TYPESCRIPT}\n{VSCODE}\n{VSCODE_TYPES}")
+}
+
 fn tsx_query() -> String {
-    format!("{TYPESCRIPT}\n{JSX}")
+    format!("{TYPESCRIPT}\n{VSCODE}\n{VSCODE_TYPES}\n{JSX}")
 }
 
 fn jsx_query() -> String {
-    format!("{JAVASCRIPT}\n{JSX}")
+    format!("{JAVASCRIPT}\n{VSCODE}\n{JSX}")
 }
 
 /// Registra las consultas corregidas. Va antes de abrir ningún editor.
@@ -38,6 +48,17 @@ pub fn init() {
             tree_sitter_typescript::LANGUAGE_TSX.into(),
             injection_languages(),
             &tsx_query(),
+            INJECTIONS,
+            tree_sitter_typescript::LOCALS_QUERY,
+        ),
+    );
+    registry.register(
+        "typescript",
+        &LanguageConfig::new(
+            "typescript",
+            tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into(),
+            injection_languages(),
+            &typescript_query(),
             INJECTIONS,
             tree_sitter_typescript::LOCALS_QUERY,
         ),
@@ -67,6 +88,8 @@ mod tests {
     fn queries_compile_against_their_grammars() {
         let tsx: Language = tree_sitter_typescript::LANGUAGE_TSX.into();
         let js: Language = tree_sitter_javascript::LANGUAGE.into();
+        let ts: Language = tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into();
+        Query::new(&ts, &typescript_query()).unwrap();
         Query::new(&tsx, &tsx_query()).unwrap();
         Query::new(&tsx, INJECTIONS).unwrap();
         Query::new(&js, &jsx_query()).unwrap();
@@ -90,6 +113,42 @@ mod tests {
             }
         }
         found
+    }
+
+    /// La regla que manda sobre un texto es la última de la consulta.
+    #[test]
+    fn colors_follow_vscode() {
+        let language: Language = tree_sitter_typescript::LANGUAGE_TSX.into();
+        let mut parser = Parser::new();
+        parser.set_language(&language).unwrap();
+        let source = "export default function Card({ a }: { a: void }) { const n = false; return <Box>{n}</Box>; }";
+        let tree = parser.parse(source, None).unwrap();
+        let query = Query::new(&language, &tsx_query()).unwrap();
+        let mut cursor = QueryCursor::new();
+        let mut matches = cursor.matches(&query, tree.root_node(), source.as_bytes());
+        let mut winners = std::collections::HashMap::new();
+        while let Some(found) = matches.next() {
+            for capture in found.captures {
+                let range = capture.node.byte_range();
+                let rank = (found.pattern_index, query.capture_names()[capture.index as usize]);
+                let best = winners.entry(range.start..range.end).or_insert(rank);
+                if rank.0 >= best.0 {
+                    *best = rank;
+                }
+            }
+        }
+        let color = |text: &str| {
+            let start = source.find(text).unwrap();
+            winners.get(&(start..start + text.len())).map(|(_, name)| *name)
+        };
+        assert_eq!(color("export"), Some("variant"));
+        assert_eq!(color("return"), Some("variant"));
+        assert_eq!(color("function"), Some("keyword"));
+        assert_eq!(color("Card"), Some("function"));
+        assert_eq!(color("void"), Some("type"));
+        assert_eq!(color("false"), Some("boolean"));
+        assert_eq!(color("Box"), Some("type"));
+        assert_eq!(color("<"), Some("primary"));
     }
 
     #[test]

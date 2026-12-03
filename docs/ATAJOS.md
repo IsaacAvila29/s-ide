@@ -16,6 +16,15 @@ básicos (copiar, pegar, deshacer, buscar, movimiento) los registra `gpui-kit`.
 | ⌘] / ⌘[ | Aumentar / reducir sangría |
 | ⌘K ⌘X | Quitar espacios al final de las líneas |
 
+## Sugerencias
+
+| Atajo | Acción |
+|---|---|
+| ⇥ / ↩ | Aceptar la opción del menú de autocompletado |
+| ⇥ | Sin menú abierto, aceptar la sugerencia de Claude |
+| ⌃Space | Abrir el autocompletado |
+| ⌘I | Chat en línea con Claude; ⇥ o ↩ aplica la propuesta, Esc la descarta |
+
 ## Selección y cursores
 
 | Atajo | Acción |

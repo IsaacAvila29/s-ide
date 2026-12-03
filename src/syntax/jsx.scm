@@ -35,17 +35,17 @@
   [
     "<"
     ">"
-  ] @punctuation.bracket)
+  ] @primary)
 (jsx_closing_element
   [
     "</"
     ">"
-  ] @punctuation.bracket)
+  ] @primary)
 (jsx_self_closing_element
   [
     "<"
     "/>"
-  ] @punctuation.bracket)
+  ] @primary)
 (jsx_expression
   [
     "{"

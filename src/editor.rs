@@ -10,13 +10,13 @@ use std::{
 
 use anyhow::{Context as _, bail};
 use gpui::{
-    App, ClipboardItem, Context, Entity, EventEmitter, FocusHandle, Focusable, SharedString,
-    Subscription, Task, Window, div, prelude::*, px,
+    App, ClipboardItem, Context, Entity, EventEmitter, FocusHandle, Focusable, HighlightStyle,
+    SharedString, Subscription, Task, Window, div, prelude::*, px,
 };
 use gpui_kit::component::input::{
     CompletionProvider, DefinitionProvider, Editor, EditorState, Escape, HoverProvider, Input, InputEditsEvent, InputEvent, InputState, Position,
     ShowDocumentHandler, Copy as InputCopy, Cut as InputCut, Enter as InputEnter,
-    Paste as InputPaste,
+    IndentInline as InputTab, Paste as InputPaste, TextDecoration, TextDecorationCollection,
 };
 
 use gpui_kit::component::highlighter::{Diagnostic, DiagnosticSeverity};
@@ -38,6 +38,7 @@ use crate::{
         TrimWhitespace, Unfold, UnfoldAll,
     },
     palette,
+    syntax::brackets,
 };
 
 /// Líneas de la propuesta de Claude que se muestran antes de aplicar.
@@ -105,8 +106,11 @@ pub struct EditorPane {
     _diagnostics: Task<()>,
     /// Formato en curso; soltarlo lo cancela.
     _format: Task<()>,
+    /// Paréntesis coloreados por nivel.
+    brackets: TextDecorationCollection,
     _changes: Subscription,
     _edits: Subscription,
+    _theme: Subscription,
 }
 
 impl EventEmitter<EditorEvent> for EditorPane {}
@@ -125,11 +129,11 @@ fn language_for(path: &std::path::Path) -> String {
         ("makefile", _) => "make".into(),
         ("dockerfile", _) => "bash".into(),
         ("cargo.lock", _) => "toml".into(),
-        (_, "mts" | "cts") => "typescript".into(),
+        (_, "ts" | "mts" | "cts") => "typescript".into(),
         (_, "gql") => "graphql".into(),
         // Sin gramática propia de Vue: su plantilla se parece lo bastante a HTML.
         (_, "vue") => "html".into(),
-        (_, "jsx" | "mjs" | "cjs") => "javascript".into(),
+        (_, "js" | "jsx" | "mjs" | "cjs") => "javascript".into(),
         (_, "h") => "c".into(),
         (_, "hpp" | "cc" | "hh") => "cpp".into(),
         (_, "htm") => "html".into(),
@@ -170,10 +174,16 @@ impl EditorPane {
                 if matches!(event, InputEvent::Change) {
                     this.set_dirty(true, cx);
                     this.schedule_lsp_sync(cx);
+                    this.color_brackets(cx);
                 }
             });
             let edits = cx.subscribe(&state, |this: &mut Self, _, event: &InputEditsEvent, cx| {
                 this.place_pending_cursor(event, cx)
+            });
+            let brackets =
+                state.update(cx, |state, cx| state.create_decorations_collection(Vec::new(), cx));
+            let theme = cx.observe_global::<gpui_kit::component::Theme>(|this: &mut Self, cx| {
+                this.color_brackets(cx)
             });
             let mut this = Self {
                 path,
@@ -191,11 +201,26 @@ impl EditorPane {
                 _diagnostics: Task::ready(()),
                 _format: Task::ready(()),
                 _changes: changes,
+                brackets,
                 _edits: edits,
+                _theme: theme,
             };
+            this.color_brackets(cx);
             this.attach_providers(&text, cx);
             this
         }))
+    }
+
+    fn color_brackets(&mut self, cx: &mut Context<Self>) {
+        let text = self.state.read(cx).value();
+        let decorations = brackets::levels(&language_for(&self.path), &text)
+            .into_iter()
+            .filter_map(|(range, depth)| {
+                let color = Some(palette::bracket_color(depth)?);
+                Some(TextDecoration::new(range, HighlightStyle { color, ..Default::default() }))
+            })
+            .collect();
+        self.brackets.set(decorations, cx);
     }
 
     /// Carpeta del proyecto: la ruta sin la parte relativa. `None` si el archivo está
@@ -477,7 +502,7 @@ impl EditorPane {
     }
 
     /// Reemplaza todo el texto (un solo paso de deshacer) y deja el cursor en la misma
-    /// línea y columna, o lo más cerca posible.
+    /// línea y columna, o lo más cerca posible, sin mover el scroll.
     fn replace_keeping_cursor(
         &mut self,
         old_text: &str,
@@ -491,8 +516,11 @@ impl EditorPane {
         let column = before.rsplit('\n').next().unwrap_or("").chars().count();
         let line = line.min(new_text.lines().count().saturating_sub(1));
         self.state.update(cx, |state, cx| {
+            // `replace_all` manda el scroll al inicio y mover el cursor lo dejaría abajo.
+            let scroll = state.scroll_offset();
             state.replace_all(new_text, window, cx);
             state.set_cursor_position(Position::new(line as u32, column as u32), window, cx);
+            state.set_scroll_offset(scroll, cx);
         });
         self.set_dirty(true, cx);
     }
@@ -516,9 +544,12 @@ impl EditorPane {
         let cursor = self.state.read(cx).cursor().min(text.len());
         let cursor = (0..=cursor).rev().find(|i| text.is_char_boundary(*i)).unwrap_or(0);
         self.state.update(cx, |state, cx| {
+            let scroll = state.scroll_offset();
             state.set_value(text, window, cx);
             state.set_selected_range(cursor..cursor, cx);
+            state.set_scroll_offset(scroll, cx);
         });
+        self.color_brackets(cx);
         cx.notify();
     }
 
@@ -625,6 +656,15 @@ impl EditorPane {
         let Some(line) = item.text() else { return };
         cx.stop_propagation();
         self.edit(window, cx, |text, selection| editor_ops::paste_lines(text, selection, &line));
+    }
+
+    /// Tab acepta la opción marcada del menú de autocompletado, como en VSCode. Sin menú,
+    /// la librería acepta la sugerencia de Claude o sangra.
+    fn accept_completion(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.code_focused(window, cx) && self.state.read(cx).completion_menu_state().open {
+            cx.stop_propagation();
+            window.dispatch_action(Box::new(InputEnter { secondary: false, shift: false }), cx);
+        }
     }
 
     fn select(&mut self, range: Range<usize>, cx: &mut Context<Self>) {
@@ -834,11 +874,22 @@ impl EditorPane {
         let proposal = std::mem::take(&mut chat.proposal);
         let new_text = format!("{}{}{}", &text[..range.start], proposal, &text[range.end..]);
         self.state.update(cx, |state, cx| {
+            let scroll = state.scroll_offset();
             state.replace_all(new_text, window, cx);
             state.set_selected_range(range.start..range.start + proposal.len(), cx);
+            state.set_scroll_offset(scroll, cx);
         });
         self.set_dirty(true, cx);
         self.close_chat(window, cx);
+    }
+
+    /// Tab aplica la propuesta. Se consume siempre: si no, la ventana se lleva el foco a
+    /// otro control y el chat deja de responder a Tab y Enter.
+    fn chat_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        cx.stop_propagation();
+        if matches!(self.chat.as_ref().map(|chat| &chat.status), Some(ChatStatus::Ready)) {
+            self.accept_chat(window, cx);
+        }
     }
 
     /// Cierra el chat; si había una petición en curso, se cancela.
@@ -853,7 +904,7 @@ impl EditorPane {
         let (hint, hint_color) = match &chat.status {
             ChatStatus::Asking => ("Enter envía · Esc cierra".into(), palette::text_muted()),
             ChatStatus::Running => ("Claude está escribiendo… · Esc cancela".into(), palette::accent()),
-            ChatStatus::Ready => ("Enter aplica · Esc descarta".into(), palette::added()),
+            ChatStatus::Ready => ("Tab o Enter aplica · Esc descarta".into(), palette::added()),
             ChatStatus::Failed(error) => (error.clone(), palette::removed()),
         };
         let total = chat.proposal.lines().count();
@@ -867,6 +918,7 @@ impl EditorPane {
 
         div()
             .key_context("InlineChat")
+            .capture_action(cx.listener(|this, _: &InputTab, window, cx| this.chat_tab(window, cx)))
             .capture_action(cx.listener(|this, _: &Escape, window, cx| {
                 this.close_chat(window, cx);
                 cx.stop_propagation();
@@ -1039,6 +1091,9 @@ impl Render for EditorPane {
                     }))
                     .capture_action(cx.listener(|this, _: &InputCut, window, cx| {
                         this.copy_line(true, window, cx)
+                    }))
+                    .capture_action(cx.listener(|this, _: &InputTab, window, cx| {
+                        this.accept_completion(window, cx)
                     }))
                     .capture_action(cx.listener(|this, _: &InputPaste, window, cx| {
                         this.paste_line(window, cx)

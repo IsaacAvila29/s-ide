@@ -39,7 +39,10 @@ pub struct Tokens {
     pub terminal_cursor: u32,
     pub terminal_selection: u32,
     pub terminal_ansi: [u32; 16],
+    /// Colores de paréntesis por nivel (se repiten); `None` los deja como el resto.
+    brackets: Option<[u32; 3]>,
     /// Colores de sintaxis: (nombre de `gpui-kit`, color, negrita).
+    /// `variant` son las palabras de control y `primary` los signos de etiquetas JSX.
     syntax: &'static [(&'static str, u32, bool)],
 }
 
@@ -79,8 +82,11 @@ const CLASSIC: Tokens = Tokens {
         0x000000, 0xc00000, 0x00a000, 0xa0a000, 0x2a5fd0, 0xa000a0, 0x00a0a0, 0xc0c0c0, 0x808080,
         0xff4040, 0x40ff40, 0xffff40, 0x5c8cff, 0xff40ff, 0x40ffff, 0xffffff,
     ],
+    brackets: None,
     // Colores por defecto del editor de Code::Blocks.
     syntax: &[
+        ("variant", 0x0000a0, true),
+        ("primary", 0x000000, false),
         ("keyword", 0x0000a0, true),
         ("boolean", 0x0000a0, true),
         ("type", 0x0000a0, false),
@@ -108,7 +114,7 @@ const CLASSIC: Tokens = Tokens {
     ],
 };
 
-/// Tema oscuro por defecto de VSCode.
+/// Tema oscuro por defecto de VSCode ("Dark Modern").
 const DARK: Tokens = Tokens {
     name: "Oscuro",
     dark: true,
@@ -116,7 +122,7 @@ const DARK: Tokens = Tokens {
     ui_size: 13.0,
     mono_font: "Menlo",
     mono_size: 13.0,
-    editor_bg: 0x1e1e1e,
+    editor_bg: 0x1f1f1f,
     panel_bg: 0x252526,
     sidebar_bg: 0x181818,
     hover_bg: 0x2a2d2e,
@@ -133,8 +139,8 @@ const DARK: Tokens = Tokens {
     header_bold: false,
     editor_selection: 0x264f78,
     editor_active_line: 0x2a2a2a,
-    editor_gutter: 0x1e1e1e,
-    editor_line_number: 0x858585,
+    editor_gutter: 0x1f1f1f,
+    editor_line_number: 0x6e7681,
     terminal_bg: 0x1e1e1e,
     terminal_fg: 0xcccccc,
     terminal_cursor: 0xaeafad,
@@ -143,7 +149,10 @@ const DARK: Tokens = Tokens {
         0x000000, 0xcd3131, 0x0dbc79, 0xe5e510, 0x2472c8, 0xbc3fbc, 0x11a8cd, 0xe5e5e5, 0x666666,
         0xf14c4c, 0x23d18b, 0xf5f543, 0x3b8eea, 0xd670d6, 0x29b8db, 0xffffff,
     ],
+    brackets: Some([0xffd700, 0xda70d6, 0x179fff]),
     syntax: &[
+        ("variant", 0xc586c0, false),
+        ("primary", 0x808080, false),
         ("keyword", 0x569cd6, false),
         ("boolean", 0x569cd6, false),
         ("type", 0x4ec9b0, false),
@@ -164,7 +173,7 @@ const DARK: Tokens = Tokens {
         ("property", 0x9cdcfe, false),
         ("variable", 0x9cdcfe, false),
         ("variable.special", 0x569cd6, false),
-        ("punctuation", 0xd4d4d4, false),
+        ("punctuation", 0xcccccc, false),
         ("title", 0x569cd6, true),
         ("link_uri", 0x3794ff, false),
         ("link_text", 0xce9178, false),
@@ -281,6 +290,10 @@ pub fn mono_font() -> SharedString {
 }
 pub fn mono_size() -> f32 {
     current().mono_size
+}
+/// Color de un paréntesis según su nivel, si el tema los colorea.
+pub fn bracket_color(depth: usize) -> Option<Hsla> {
+    current().brackets.map(|colors| hex(colors[depth % colors.len()]))
 }
 pub fn editor_bg() -> Hsla {
     hex(current().editor_bg)
