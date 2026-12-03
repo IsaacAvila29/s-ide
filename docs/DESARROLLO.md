@@ -26,7 +26,7 @@ Punto de entrada: `src/main.rs`. Abre la ventana (`open_workspace_window`), regi
 | `explorer.rs`, `sidebar.rs`, `file_menu.rs`, `fsops.rs` | Explorador de archivos y operaciones sobre archivos. |
 | `git.rs`, `diff_view.rs`, `source_control.rs` | Git: repositorio, diffs y control de código fuente. |
 | `palette.rs`, `picker.rs` | Paleta de comandos, selector de temas y selectores genéricos. |
-| `keymap.rs` | Tabla única de atajos con los valores por defecto de VSCode en macOS. |
+| `keymap.rs` | Tabla única de atajos con los valores por defecto de VSCode en macOS (lista en `ATAJOS.md`). |
 | `statusbar.rs`, `layout.rs` | Barra de estado y disposición de paneles. |
 | `recent.rs` | Lista de proyectos recientes. |
 | `icons.rs` + `assets/icons/` | Iconos SVG del explorador, estilo Material Icon Theme. |

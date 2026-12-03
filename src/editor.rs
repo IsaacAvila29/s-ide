@@ -10,12 +10,13 @@ use std::{
 
 use anyhow::{Context as _, bail};
 use gpui::{
-    App, Context, Entity, EventEmitter, FocusHandle, Focusable, SharedString, Subscription,
-    Task, Window, div, prelude::*, px,
+    App, ClipboardItem, Context, Entity, EventEmitter, FocusHandle, Focusable, SharedString,
+    Subscription, Task, Window, div, prelude::*, px,
 };
 use gpui_kit::component::input::{
     CompletionProvider, DefinitionProvider, Editor, EditorState, Escape, HoverProvider, Input, InputEditsEvent, InputEvent, InputState, Position,
-    ShowDocumentHandler,
+    ShowDocumentHandler, Copy as InputCopy, Cut as InputCut, Enter as InputEnter,
+    Paste as InputPaste,
 };
 
 use gpui_kit::component::highlighter::{Diagnostic, DiagnosticSeverity};
@@ -30,6 +31,11 @@ use crate::{
         FormatDocument,
         DeleteLine, DuplicateLineDown, DuplicateLineUp, FindNext, FindPrevious, GoToLine,
         InlineChat, MoveLineDown, MoveLineUp, Save, SelectNextOccurrence, ToggleComment,
+        AddLineComment, CursorsAtLineEnds, ExpandSelection, Fold, FoldAll, FoldLevel1,
+        FoldLevel2, FoldLevel3, FoldLevel4, FoldLevel5, InsertLineAbove, InsertLineBelow,
+        JoinLines, JumpToBracket, OpenLine, RemoveLineComment, SelectAllOccurrences, SelectLine,
+        ShrinkSelection, ToggleBlockComment, ToggleFold, ToggleWordWrap, Transpose,
+        TrimWhitespace, Unfold, UnfoldAll,
     },
     palette,
 };
@@ -59,6 +65,8 @@ struct Chat {
     _input_events: Subscription,
 }
 
+/// Marca en el portapapeles de que se copió la línea entera, sin selección.
+const WHOLE_LINE: &str = "s-ide:linea";
 const MAX_FILE_BYTES: u64 = 8 * 1024 * 1024;
 /// Pausa al teclear antes de mandar el texto al servidor (para sus diagnósticos).
 const LSP_SYNC_DELAY: Duration = Duration::from_millis(300);
@@ -80,6 +88,10 @@ pub struct EditorPane {
     relative: String,
     state: Entity<EditorState>,
     dirty: bool,
+    /// Ajuste de línea (Opt+Z); apagado al abrir.
+    soft_wrap: bool,
+    /// Pasos de "ampliar selección": (anterior, ampliada), para poder reducirla.
+    expansions: Vec<(Range<usize>, Range<usize>)>,
     /// Fecha de modificación del archivo cuando se leyó o guardó por última vez.
     modified: Option<SystemTime>,
     chat: Option<Chat>,
@@ -168,6 +180,8 @@ impl EditorPane {
                 relative,
                 state,
                 dirty: false,
+                soft_wrap: false,
+                expansions: Vec::new(),
                 modified,
                 chat: None,
                 lsp: None,
@@ -528,23 +542,179 @@ impl EditorPane {
     ) {
         let text = self.state.read(cx).value();
         let Some(edit) = operation(&text, self.selection(cx)) else { return };
+        // Solo se reemplaza el tramo que cambia: reemplazar todo devolvería el scroll al inicio.
+        let (range, replacement) = editor_ops::changed_span(&text, &edit.text);
+        let changed = !range.is_empty() || !replacement.is_empty();
+        let replacement = replacement.to_string();
         self.state.update(cx, |state, cx| {
-            state.replace_all(edit.text, window, cx);
+            if changed {
+                state.set_selected_range(range, cx);
+                state.replace(replacement, window, cx);
+            }
             state.set_selected_range(edit.selection, cx);
         });
-        self.set_dirty(true, cx);
+        if changed {
+            self.set_dirty(true, cx);
+        }
+    }
+
+    /// Con qué se decide la sintaxis de comentarios: la extensión o, sin ella, el nombre.
+    fn comment_key(&self) -> String {
+        match self.path.extension().and_then(|e| e.to_str()) {
+            Some(extension) => extension.to_string(),
+            None => self.path.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_string(),
+        }
+    }
+
+    fn comment(&mut self, add: Option<bool>, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(prefix) = editor_ops::comment_prefix(&self.comment_key()) {
+            self.edit(window, cx, |text, selection| {
+                editor_ops::comment_lines(text, selection, prefix, add)
+            });
+        }
     }
 
     fn toggle_comment(&mut self, _: &ToggleComment, window: &mut Window, cx: &mut Context<Self>) {
-        let key = match self.path.extension().and_then(|e| e.to_str()) {
-            Some(extension) => extension.to_string(),
-            None => self.path.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_string(),
-        };
+        let key = self.comment_key();
         if let Some(prefix) = editor_ops::comment_prefix(&key) {
             self.edit(window, cx, |text, selection| {
                 editor_ops::toggle_comment(text, selection, prefix)
             });
         }
+    }
+
+    fn toggle_block_comment(
+        &mut self,
+        _: &ToggleBlockComment,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(marks) = editor_ops::block_comment(&self.comment_key()) {
+            self.edit(window, cx, |text, selection| {
+                editor_ops::toggle_block_comment(text, selection, marks)
+            });
+        }
+    }
+
+    /// ¿Está el foco en el código, y no en la búsqueda ni en el chat?
+    fn code_focused(&self, window: &Window, cx: &App) -> bool {
+        self.state.focus_handle(cx).is_focused(window)
+    }
+
+    /// Cmd+C y Cmd+X sin selección actúan sobre la línea entera. Con selección, la librería.
+    fn copy_line(&mut self, cut: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.code_focused(window, cx) || !self.selection(cx).is_empty() {
+            return;
+        }
+        cx.stop_propagation();
+        let line = editor_ops::lines_text(&self.state.read(cx).value(), self.selection(cx));
+        cx.write_to_clipboard(ClipboardItem::new_string_with_metadata(line, WHOLE_LINE.into()));
+        if cut {
+            self.edit(window, cx, editor_ops::delete_lines);
+        }
+    }
+
+    fn paste_line(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.code_focused(window, cx) || !self.selection(cx).is_empty() {
+            return;
+        }
+        let Some(item) = cx.read_from_clipboard() else { return };
+        if item.metadata().is_none_or(|mark| mark != WHOLE_LINE) {
+            return;
+        }
+        let Some(line) = item.text() else { return };
+        cx.stop_propagation();
+        self.edit(window, cx, |text, selection| editor_ops::paste_lines(text, selection, &line));
+    }
+
+    fn select(&mut self, range: Range<usize>, cx: &mut Context<Self>) {
+        self.state.update(cx, |state, cx| state.set_selected_range(range, cx));
+    }
+
+    /// Una selección (o cursor) por cada rango.
+    fn select_many(&mut self, ranges: Vec<Range<usize>>, cx: &mut Context<Self>) {
+        let mut ranges = ranges.into_iter();
+        let Some(first) = ranges.next() else { return };
+        self.state.update(cx, |state, cx| {
+            state.set_selected_range(first, cx);
+            for range in ranges {
+                state.add_selection(range, cx);
+            }
+        });
+    }
+
+    fn select_all_occurrences(&mut self, cx: &mut Context<Self>) {
+        let text = self.state.read(cx).value();
+        let mut selection = self.selection(cx);
+        if selection.is_empty() {
+            let Some(word) = editor_ops::word_at(&text, selection.start) else { return };
+            selection = word;
+        }
+        self.select_many(editor_ops::occurrences(&text, &text[selection]), cx);
+    }
+
+    fn cursors_at_line_ends(&mut self, cx: &mut Context<Self>) {
+        let ends = editor_ops::line_ends(&self.state.read(cx).value(), self.selection(cx));
+        self.select_many(ends.into_iter().map(|end| end..end).collect(), cx);
+    }
+
+    fn jump_to_bracket(&mut self, cx: &mut Context<Self>) {
+        let cursor = self.state.read(cx).cursor();
+        if let Some(target) = editor_ops::matching_bracket(&self.state.read(cx).value(), cursor) {
+            self.select(target..target, cx);
+        }
+    }
+
+    fn expand_selection(&mut self, cx: &mut Context<Self>) {
+        let selection = self.selection(cx);
+        if self.expansions.last().is_some_and(|(_, to)| *to != selection) {
+            self.expansions.clear();
+        }
+        let text = self.state.read(cx).value();
+        if let Some(wider) = editor_ops::expand_selection(&text, &selection) {
+            self.expansions.push((selection, wider.clone()));
+            self.select(wider, cx);
+        }
+    }
+
+    fn shrink_selection(&mut self, cx: &mut Context<Self>) {
+        match self.expansions.pop() {
+            Some((from, to)) if to == self.selection(cx) => self.select(from, cx),
+            _ => self.expansions.clear(),
+        }
+    }
+
+    /// Pliega (`Some(true)`), despliega (`Some(false)`) o alterna el bloque del cursor.
+    fn fold(&mut self, fold: Option<bool>, cx: &mut Context<Self>) {
+        self.state.update(cx, |state, cx| {
+            let line = state.cursor_position().line as usize;
+            let blocks: Vec<(usize, usize, bool)> = state
+                .fold_candidates()
+                .iter()
+                .map(|block| {
+                    let folded = state.display_map().is_folded_at(block.start_line);
+                    (block.start_line, block.end_line, folded)
+                })
+                .collect();
+            let fold = fold.unwrap_or_else(|| !state.display_map().is_folded_at(line));
+            let Some(start) = editor_ops::fold_target(&blocks, line, fold) else { return };
+            // El cursor no puede quedar escondido dentro del bloque.
+            if fold && start != line {
+                let offset = state.value().split_inclusive('\n').take(start).map(str::len).sum();
+                state.set_selected_range(offset..offset, cx);
+            }
+            state.set_folded(start, fold, cx);
+        });
+    }
+
+    fn fold_level(&mut self, level: usize, cx: &mut Context<Self>) {
+        self.state.update(cx, |state, cx| state.fold_at_level(level, cx));
+    }
+
+    fn toggle_word_wrap(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.soft_wrap = !self.soft_wrap;
+        let wrap = self.soft_wrap;
+        self.state.update(cx, |state, cx| state.set_soft_wrap(wrap, window, cx));
     }
 
     fn select_next(&mut self, _: &SelectNextOccurrence, _: &mut Window, cx: &mut Context<Self>) {
@@ -789,6 +959,61 @@ impl Render for EditorPane {
             .on_action(cx.listener(|this, _: &DeleteLine, window, cx| {
                 this.edit(window, cx, editor_ops::delete_lines)
             }))
+            .on_action(cx.listener(Self::toggle_block_comment))
+            .on_action(cx.listener(|this, _: &AddLineComment, window, cx| {
+                this.comment(Some(true), window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &RemoveLineComment, window, cx| {
+                this.comment(Some(false), window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &SelectLine, _, cx| {
+                let range = editor_ops::select_line(&this.state.read(cx).value(), this.selection(cx));
+                this.select(range, cx)
+            }))
+            .on_action(cx.listener(|this, _: &InsertLineBelow, window, cx| {
+                this.edit(window, cx, editor_ops::insert_line_below)
+            }))
+            .on_action(cx.listener(|this, _: &InsertLineAbove, window, cx| {
+                this.edit(window, cx, editor_ops::insert_line_above)
+            }))
+            .on_action(cx.listener(|this, _: &JoinLines, window, cx| {
+                this.edit(window, cx, editor_ops::join_lines)
+            }))
+            .on_action(cx.listener(|this, _: &TrimWhitespace, window, cx| {
+                this.edit(window, cx, editor_ops::trim_trailing_whitespace)
+            }))
+            .on_action(cx.listener(|this, _: &Transpose, window, cx| {
+                this.edit(window, cx, editor_ops::transpose)
+            }))
+            .on_action(cx.listener(|this, _: &OpenLine, window, cx| {
+                this.edit(window, cx, editor_ops::open_line)
+            }))
+            .on_action(cx.listener(|this, _: &SelectAllOccurrences, _, cx| {
+                this.select_all_occurrences(cx)
+            }))
+            .on_action(cx.listener(|this, _: &CursorsAtLineEnds, _, cx| {
+                this.cursors_at_line_ends(cx)
+            }))
+            .on_action(cx.listener(|this, _: &JumpToBracket, _, cx| this.jump_to_bracket(cx)))
+            .on_action(cx.listener(|this, _: &ExpandSelection, _, cx| this.expand_selection(cx)))
+            .on_action(cx.listener(|this, _: &ShrinkSelection, _, cx| this.shrink_selection(cx)))
+            .on_action(cx.listener(|this, _: &Fold, _, cx| this.fold(Some(true), cx)))
+            .on_action(cx.listener(|this, _: &Unfold, _, cx| this.fold(Some(false), cx)))
+            .on_action(cx.listener(|this, _: &ToggleFold, _, cx| this.fold(None, cx)))
+            .on_action(cx.listener(|this, _: &FoldAll, _, cx| {
+                this.state.update(cx, |state, cx| state.fold_all(cx))
+            }))
+            .on_action(cx.listener(|this, _: &UnfoldAll, _, cx| {
+                this.state.update(cx, |state, cx| state.unfold_all(cx))
+            }))
+            .on_action(cx.listener(|this, _: &FoldLevel1, _, cx| this.fold_level(1, cx)))
+            .on_action(cx.listener(|this, _: &FoldLevel2, _, cx| this.fold_level(2, cx)))
+            .on_action(cx.listener(|this, _: &FoldLevel3, _, cx| this.fold_level(3, cx)))
+            .on_action(cx.listener(|this, _: &FoldLevel4, _, cx| this.fold_level(4, cx)))
+            .on_action(cx.listener(|this, _: &FoldLevel5, _, cx| this.fold_level(5, cx)))
+            .on_action(cx.listener(|this, _: &ToggleWordWrap, window, cx| {
+                this.toggle_word_wrap(window, cx)
+            }))
             .on_action(cx.listener(|this, _: &FindNext, _, cx| {
                 this.state.update(cx, |state, cx| {
                     state.next_search_match(cx);
@@ -805,9 +1030,26 @@ impl Render for EditorPane {
             .bg(palette::editor_bg())
             .children(self.chat.as_ref().map(|chat| self.render_chat(chat, cx).into_any_element()))
             .child(
-                div().flex_1().min_h_0().child(
-                    Editor::new(&self.state).appearance(false).bordered(false).size_full(),
-                ),
+                div()
+                    .key_context("CodeEditor")
+                    .flex_1()
+                    .min_h_0()
+                    .capture_action(cx.listener(|this, _: &InputCopy, window, cx| {
+                        this.copy_line(false, window, cx)
+                    }))
+                    .capture_action(cx.listener(|this, _: &InputCut, window, cx| {
+                        this.copy_line(true, window, cx)
+                    }))
+                    .capture_action(cx.listener(|this, _: &InputPaste, window, cx| {
+                        this.paste_line(window, cx)
+                    }))
+                    .capture_action(cx.listener(|this, enter: &InputEnter, window, cx| {
+                        if enter.secondary && this.code_focused(window, cx) {
+                            cx.stop_propagation();
+                            this.edit(window, cx, editor_ops::insert_line_below);
+                        }
+                    }))
+                    .child(Editor::new(&self.state).appearance(false).bordered(false).size_full()),
             )
     }
 }
