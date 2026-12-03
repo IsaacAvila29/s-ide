@@ -85,3 +85,4 @@ Todo vive en `~/.config/s-ide/`:
 
 - [`docs/DESARROLLO.md`](docs/DESARROLLO.md): mapa del código, cómo compilar, probar e instalar.
 - [`docs/ATAJOS.md`](docs/ATAJOS.md): atajos de teclado.
+# s-ide
