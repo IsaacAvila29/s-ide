@@ -77,7 +77,7 @@ fn main() {
     });
 }
 
-/// Pone el número de compilación (ver `build.rs`) en la insignia del icono del Dock.
+/// Pone el número de versión en la insignia del icono del Dock (ver `build.rs`).
 #[cfg(target_os = "macos")]
 fn show_build_number() {
     use objc2::MainThreadMarker;
@@ -87,7 +87,9 @@ fn show_build_number() {
     let Some(main_thread) = MainThreadMarker::new() else {
         return;
     };
-    let label = NSString::from_str(env!("SIDE_BUILD_NUMBER"));
+    // Instalado con scripts/bundle-macos.sh: la versión en romanos (I, II…), la misma del icono.
+    let number = option_env!("SIDE_INSTALL_ROMAN").unwrap_or(env!("SIDE_BUILD_NUMBER"));
+    let label = NSString::from_str(number);
     NSApplication::sharedApplication(main_thread).dockTile().setBadgeLabel(Some(&label));
 }
 
