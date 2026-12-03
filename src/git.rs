@@ -427,7 +427,26 @@ pub fn project_files(dir: &Path, is_repository: bool) -> Vec<String> {
     }
 }
 
-/// Archivos del worktree (con seguimiento o nuevos, sin los ignorados), para "abrir archivo".
+/// Archivos `.env`, `.env.local`, etc. que git ignora. Las carpetas ignoradas enteras
+/// (`node_modules`, `target`…) salen colapsadas y no se recorren.
+fn ignored_env_files(worktree: &Path) -> Vec<String> {
+    let output = git(
+        worktree,
+        &["ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z"],
+    )
+    .unwrap_or_default();
+    output
+        .split('\0')
+        .filter(|path| {
+            let name = path.rsplit('/').next().unwrap_or(path);
+            name == ".env" || name.starts_with(".env.")
+        })
+        .map(str::to_string)
+        .collect()
+}
+
+/// Archivos del worktree (con seguimiento o nuevos, sin los ignorados salvo los `.env`),
+/// para el explorador y "abrir archivo".
 pub fn list_files(worktree: &Path) -> Result<Vec<String>> {
     let output =
         git(worktree, &["ls-files", "--cached", "--others", "--exclude-standard", "-z"])?;
@@ -439,6 +458,7 @@ pub fn list_files(worktree: &Path) -> Result<Vec<String>> {
         .filter(|path| !path.is_empty() && !deleted.contains(path))
         .map(str::to_string)
         .collect();
+    files.extend(ignored_env_files(worktree));
     files.sort();
     files.dedup();
     Ok(files)
@@ -775,6 +795,31 @@ mod tests {
         assert!(remove_worktree(&repo.main, &agent.path, false).is_err());
         remove_worktree(&repo.main, &agent.path, true).unwrap();
         assert_eq!(list_worktrees(&repo.main).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn lists_ignored_env_files_but_not_other_ignored_ones() {
+        let dir = std::env::temp_dir().join(format!("side-env-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("app")).unwrap();
+        std::fs::create_dir_all(dir.join("node_modules/dep")).unwrap();
+        git(&dir, &["init", "-q"]).unwrap();
+        for (path, text) in [
+            (".gitignore", ".env*\nsecreto.txt\nnode_modules/\n"),
+            (".env", ""),
+            ("app/main.rs", ""),
+            ("app/.env.local", ""),
+            ("secreto.txt", ""),
+            ("node_modules/dep/.env", ""),
+        ] {
+            std::fs::write(dir.join(path), text).unwrap();
+        }
+
+        assert_eq!(
+            list_files(&dir).unwrap(),
+            [".env", ".gitignore", "app/.env.local", "app/main.rs"]
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
