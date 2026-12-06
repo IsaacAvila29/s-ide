@@ -20,6 +20,7 @@ use gpui_kit::component::{
 
 use crate::{
     diff_view::{DiffEvent, DiffView},
+    markdown_view::{self, MarkdownEvent, MarkdownView},
     editor::{EditorEvent, EditorPane},
     explorer,
     git::{self, BranchInfo, Changes, FileStatus, PullRequest, Worktree},
@@ -40,6 +41,7 @@ const PULL_REQUEST_INTERVAL: Duration = Duration::from_secs(90);
 pub(crate) enum TabView {
     Editor(Entity<EditorPane>),
     Diff(Entity<DiffView>),
+    Markdown(Entity<MarkdownView>),
 }
 
 /// Una pestaña del editor: un archivo abierto o el diff de un archivo.
@@ -52,7 +54,7 @@ impl OpenTab {
     pub fn editor(&self) -> Option<&Entity<EditorPane>> {
         match &self.view {
             TabView::Editor(pane) => Some(pane),
-            TabView::Diff(_) => None,
+            TabView::Diff(_) | TabView::Markdown(_) => None,
         }
     }
 
@@ -60,6 +62,7 @@ impl OpenTab {
         match &self.view {
             TabView::Editor(pane) => pane.entity_id(),
             TabView::Diff(diff) => diff.entity_id(),
+            TabView::Markdown(preview) => preview.entity_id(),
         }
     }
 
@@ -68,6 +71,7 @@ impl OpenTab {
         match &self.view {
             TabView::Editor(pane) => pane.read(cx).relative_path().to_string(),
             TabView::Diff(diff) => diff.read(cx).path().to_string(),
+            TabView::Markdown(preview) => preview.read(cx).path().to_string(),
         }
     }
 
@@ -76,6 +80,7 @@ impl OpenTab {
         match &self.view {
             TabView::Editor(pane) => pane.read(cx).relative_path().to_string(),
             TabView::Diff(diff) => diff.read(cx).key(),
+            TabView::Markdown(preview) => preview.read(cx).key(),
         }
     }
 
@@ -86,6 +91,7 @@ impl OpenTab {
                 path.rsplit('/').next().unwrap_or(path).to_string()
             }
             TabView::Diff(diff) => diff.read(cx).title(),
+            TabView::Markdown(preview) => preview.read(cx).title(),
         }
     }
 
@@ -97,6 +103,7 @@ impl OpenTab {
         match &self.view {
             TabView::Editor(pane) => pane.focus_handle(cx),
             TabView::Diff(diff) => diff.focus_handle(cx),
+            TabView::Markdown(preview) => preview.focus_handle(cx),
         }
     }
 
@@ -104,6 +111,7 @@ impl OpenTab {
         match &self.view {
             TabView::Editor(pane) => pane.clone().into_any_element(),
             TabView::Diff(diff) => diff.clone().into_any_element(),
+            TabView::Markdown(preview) => preview.clone().into_any_element(),
         }
     }
 }
@@ -294,6 +302,9 @@ pub struct Workspace {
     pub(crate) active: usize,
     pub(crate) sidebar_visible: bool,
     pub(crate) message: Option<SharedString>,
+    /// Aviso de que algo salió bien (archivos copiados...); se borra solo.
+    pub(crate) notice: Option<SharedString>,
+    pub(crate) _notice_timer: Task<()>,
     pub(crate) sidebar_view: SidebarView,
     pub(crate) terminal_visible: bool,
     /// Terminales abajo (como el panel de VSCode) o a la derecha.
@@ -356,6 +367,8 @@ impl Workspace {
             active: 0,
             sidebar_visible: true,
             message: None,
+            notice: None,
+            _notice_timer: Task::ready(()),
             sidebar_view: SidebarView::Files,
             terminal_visible: true,
             terminal_bottom: crate::layout::terminal_bottom(),
@@ -752,10 +765,11 @@ impl Workspace {
                         pane.update(cx, |pane, cx| pane.reload_if_changed(window, cx))
                     }
                     TabView::Diff(diff) if status_changed => diff.update(cx, |diff, cx| diff.reload(cx)),
-                    TabView::Diff(_) => {}
+                    TabView::Diff(_) | TabView::Markdown(_) => {}
                 }
             }
         }
+        self.sync_previews(None, cx);
 
         if changed {
             cx.notify();
@@ -990,6 +1004,102 @@ impl Workspace {
         }
     }
 
+    fn preview_tab(&mut self, path: String, window: &mut Window, cx: &mut Context<Self>) -> Option<OpenTab> {
+        let agent = self.active_agent()?;
+        let root = agent.worktree.path.clone();
+        let text = agent
+            .tabs()
+            .filter_map(OpenTab::editor)
+            .find(|pane| pane.read(cx).relative_path() == path)
+            .map(|pane| pane.read(cx).text(cx));
+        let preview = cx.new(|cx| MarkdownView::new(root, path, text, cx));
+        let events = cx.subscribe_in(&preview, window, |this, _, event: &MarkdownEvent, window, cx| {
+            match event {
+                MarkdownEvent::OpenSource(path) => this.open_file(path.clone(), window, cx),
+                MarkdownEvent::OpenLink(path) if markdown_view::is_markdown(path) => {
+                    this.open_preview(path.clone(), false, window, cx)
+                }
+                MarkdownEvent::OpenLink(path) => this.open_file(path.clone(), window, cx),
+            }
+        });
+        Some(OpenTab { view: TabView::Markdown(preview), _events: events })
+    }
+
+    /// Abre (o activa) la vista previa de un Markdown: en el grupo activo, o en el de al
+    /// lado (⌘K V), que se crea si no hay.
+    pub(crate) fn open_preview(
+        &mut self,
+        path: String,
+        to_side: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(agent) = self.agents.get(self.active) else { return };
+        let mut group = agent.active_group;
+        if to_side {
+            group += 1;
+            if group >= agent.groups.len() {
+                let Some(tab) = self.preview_tab(path, window, cx) else { return };
+                let agent = &mut self.agents[self.active];
+                agent.groups.push(EditorGroup { tabs: vec![tab], active: 0 });
+                self.activate_editor(group, 0, window, cx);
+                return;
+            }
+        }
+        let key = markdown_view::key(&path);
+        let existing =
+            self.agents[self.active].groups[group].tabs.iter().position(|tab| tab.key(cx) == key);
+        if let Some(index) = existing {
+            self.activate_editor(group, index, window, cx);
+            return;
+        }
+        if let Some(tab) = self.preview_tab(path, window, cx) {
+            self.push_tab(group, tab, window, cx);
+        }
+    }
+
+    /// ⇧⌘V / ⌘K V sobre la pestaña activa: de un Markdown a su vista previa, y de la vista
+    /// previa de vuelta al texto.
+    fn toggle_preview(&mut self, to_side: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(tab) = self.active_agent().and_then(|agent| agent.active_file()) else { return };
+        let path = tab.path(cx);
+        let is_preview = matches!(tab.view, TabView::Markdown(_));
+        match is_preview {
+            true if !to_side => self.open_file(path, window, cx),
+            _ if markdown_view::is_markdown(&path) => self.open_preview(path, to_side, window, cx),
+            _ => {
+                self.message = Some("La vista previa es para archivos Markdown (.md)".into());
+                cx.notify();
+            }
+        }
+    }
+
+    /// Lleva a las vistas previas abiertas el texto de su editor, o el del disco si el
+    /// archivo no está abierto. Con `only`, solo las de ese archivo.
+    fn sync_previews(&mut self, only: Option<&str>, cx: &mut Context<Self>) {
+        let Some(agent) = self.active_agent() else { return };
+        let previews: Vec<Entity<MarkdownView>> = agent
+            .tabs()
+            .filter_map(|tab| match &tab.view {
+                TabView::Markdown(preview) => Some(preview.clone()),
+                _ => None,
+            })
+            .filter(|preview| only.is_none_or(|path| preview.read(cx).path() == path))
+            .collect();
+        for preview in previews {
+            let path = preview.read(cx).path().to_string();
+            let text = agent
+                .tabs()
+                .filter_map(OpenTab::editor)
+                .find(|pane| pane.read(cx).relative_path() == path)
+                .map(|pane| pane.read(cx).text(cx));
+            preview.update(cx, |preview, cx| match text {
+                Some(text) => preview.set_text(text, cx),
+                None => preview.reload_from_disk(cx),
+            });
+        }
+    }
+
     fn push_tab(&mut self, group: usize, tab: OpenTab, window: &mut Window, cx: &mut Context<Self>) {
         let Some(agent) = self.agents.get_mut(self.active) else { return };
         let Some(target) = agent.groups.get_mut(group) else { return };
@@ -1179,6 +1289,10 @@ impl Workspace {
                 let (path, staged, untracked) = (diff.path().to_string(), diff.staged(), diff.untracked());
                 self.diff_tab(path, staged, untracked, window, cx)
             }
+            TabView::Markdown(preview) => {
+                let path = preview.read(cx).path().to_string();
+                self.preview_tab(path, window, cx)
+            }
         };
         let Some(copy) = copy else { return };
         let agent = &mut self.agents[self.active];
@@ -1253,12 +1367,18 @@ impl Workspace {
 
     fn on_editor_event(
         &mut self,
-        _: &Entity<EditorPane>,
+        pane: &Entity<EditorPane>,
         event: &EditorEvent,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         match event {
+            EditorEvent::Edited => {
+                let path = pane.read(cx).relative_path().to_string();
+                if markdown_view::is_markdown(&path) {
+                    self.sync_previews(Some(&path), cx);
+                }
+            }
             EditorEvent::DirtyChanged => {
                 // Al guardar, los cambios del agente se actualizan enseguida.
                 self.refresh(false, window, cx);
@@ -1842,6 +1962,39 @@ impl Render for Workspace {
             }))
             .on_action(cx.listener(|this, _: &ExplorerOpen, window, cx| {
                 this.open_tree_selection(window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &ExplorerCopy, _, cx| {
+                if let Some(path) = this.active_agent().and_then(|a| a.tree_selected.clone()) {
+                    this.copy_entries(vec![path], cx);
+                }
+            }))
+            .on_action(cx.listener(|this, _: &ExplorerPaste, _, cx| {
+                let dir = this.selected_dir();
+                this.paste_entries(dir, cx)
+            }))
+            .on_action(cx.listener(|this, _: &ImportFiles, window, cx| {
+                let dir = this.selected_dir();
+                this.prompt_import(dir, window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &CopyToDesktop, _, cx| {
+                // Lo resaltado en el explorador o, si no hay nada, el archivo abierto.
+                let agent = this.active_agent();
+                let path = agent.and_then(|a| a.tree_selected.clone()).or_else(|| {
+                    agent.and_then(|a| a.active_file()).map(|tab| tab.path(cx))
+                });
+                match (path, crate::fsops::desktop()) {
+                    (Some(path), Some(desktop)) => this.export_entries(vec![path], desktop, cx),
+                    _ => {
+                        this.message = Some("Selecciona un archivo en el explorador".into());
+                        cx.notify();
+                    }
+                }
+            }))
+            .on_action(cx.listener(|this, _: &MarkdownPreview, window, cx| {
+                this.toggle_preview(false, window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &MarkdownPreviewToSide, window, cx| {
+                this.toggle_preview(true, window, cx)
             }));
 
         select_agent!(

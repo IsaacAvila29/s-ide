@@ -71,6 +71,13 @@ actions!(
         ExplorerExpand,
         ExplorerRename,
         ExplorerTrash,
+        ExplorerCopy,
+        ExplorerPaste,
+        ImportFiles,
+        CopyToDesktop,
+        // Markdown
+        MarkdownPreview,
+        MarkdownPreviewToSide,
         // Editor
         Save,
         InlineChat,
@@ -167,6 +174,12 @@ pub fn init(cx: &mut App) {
         KeyBinding::new("right", ExplorerExpand, EXPLORER),
         KeyBinding::new("f2", ExplorerRename, EXPLORER),
         KeyBinding::new("cmd-backspace", ExplorerTrash, EXPLORER),
+        // Con Finder: ⌘C aquí y ⌘V allí, o al revés.
+        KeyBinding::new("cmd-c", ExplorerCopy, EXPLORER),
+        KeyBinding::new("cmd-v", ExplorerPaste, EXPLORER),
+        // Vista previa de Markdown, como en VSCode.
+        KeyBinding::new("cmd-shift-v", MarkdownPreview, EDITORS),
+        KeyBinding::new("cmd-k v", MarkdownPreviewToSide, EDITORS),
         // Pestañas de archivos
         KeyBinding::new("cmd-w", CloseEditor, EDITORS),
         KeyBinding::new("cmd-\\", SplitEditor, EDITORS),
@@ -304,6 +317,9 @@ pub fn set_menus(cx: &mut App) {
             MenuItem::action("Cerrar todos", CloseAllEditors),
             MenuItem::separator(),
             MenuItem::action("Dividir editor", SplitEditor),
+            MenuItem::separator(),
+            MenuItem::action("Mover archivos al proyecto…", ImportFiles),
+            MenuItem::action("Copiar al Escritorio", CopyToDesktop),
         ]),
         Menu::new("Ver").items([
             MenuItem::submenu(Menu::new("Tema").items(themes)),
@@ -321,6 +337,8 @@ pub fn set_menus(cx: &mut App) {
             MenuItem::action("Mostrar u ocultar las terminales", ToggleTerminalPanel),
             MenuItem::action("Terminales a la derecha o abajo", ToggleTerminalPosition),
             MenuItem::action("Control de código fuente", ShowSourceControl),
+            MenuItem::action("Vista previa de Markdown", MarkdownPreview),
+            MenuItem::action("Vista previa de Markdown al lado", MarkdownPreviewToSide),
             MenuItem::separator(),
             MenuItem::action("Foco en el explorador", FocusExplorer),
             MenuItem::action("Foco en la terminal", FocusTerminal),
@@ -356,6 +374,12 @@ pub fn commands() -> Vec<(&'static str, &'static str, Box<dyn Action>)> {
         ("Mover las terminales a la derecha o abajo", "", Box::new(ToggleTerminalPosition)),
         ("Control de código fuente (cambios, stage, commit)", "⌃⇧G", Box::new(ShowSourceControl)),
         ("Dividir editor", "⌘\\", Box::new(SplitEditor)),
+        ("Markdown: abrir vista previa", "⇧⌘V", Box::new(MarkdownPreview)),
+        ("Markdown: abrir vista previa al lado", "⌘K V", Box::new(MarkdownPreviewToSide)),
+        ("Mover archivos de otra carpeta al proyecto…", "", Box::new(ImportFiles)),
+        ("Copiar el archivo seleccionado al Escritorio", "", Box::new(CopyToDesktop)),
+        ("Copiar archivo del explorador (para pegar en Finder)", "⌘C", Box::new(ExplorerCopy)),
+        ("Pegar en el explorador archivos copiados en Finder", "⌘V", Box::new(ExplorerPaste)),
         ("Foco en el grupo de editores siguiente", "⌘K ⌘→", Box::new(FocusNextGroup)),
         ("Foco en el grupo de editores anterior", "⌘K ⌘←", Box::new(FocusPreviousGroup)),
         ("Foco en el explorador de archivos", "⇧⌘E", Box::new(FocusExplorer)),

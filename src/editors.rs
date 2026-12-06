@@ -187,6 +187,7 @@ impl Workspace {
         let path = current.path(cx);
         let status = match current.view {
             TabView::Diff(_) => "diff",
+            TabView::Markdown(_) => "vista previa · ⇧⌘V edita el texto",
             TabView::Editor(_) if !ghost::enabled() => "sugerencias: desactivadas",
             TabView::Editor(_) if ghost::busy() => "✦ Claude sugiriendo…",
             TabView::Editor(_) => "✦ sugerencias: Tab acepta",
@@ -239,6 +240,22 @@ impl Workspace {
                         cx,
                     )
                     .children(tabs))
+                    // Como el botón de VSCode: un Markdown abierto se ve formateado al lado.
+                    .when(
+                        matches!(current.view, TabView::Editor(_))
+                            && crate::markdown_view::is_markdown(&path),
+                        |el| {
+                            let path = path.clone();
+                            el.child(
+                                button(SharedString::from(format!("editor-preview-{group}")), "M↓")
+                                    .w(px(30.0))
+                                    .text_xs()
+                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                        this.open_preview(path.clone(), true, window, cx)
+                                    })),
+                            )
+                        },
+                    )
                     .child(
                         button(SharedString::from(format!("editor-split-{group}")), "◫")
                             .on_click(cx.listener(move |this, _, window, cx| {

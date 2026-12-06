@@ -74,6 +74,8 @@ const LSP_SYNC_DELAY: Duration = Duration::from_millis(300);
 
 pub enum EditorEvent {
     DirtyChanged,
+    /// Cambió el texto (la vista previa de Markdown lo sigue).
+    Edited,
     /// El usuario pidió "ir a línea"; el espacio de trabajo muestra el campo.
     GoToLineRequested,
     /// "Ir a la definición" llevó a otro archivo: el espacio de trabajo lo abre ahí.
@@ -173,6 +175,7 @@ impl EditorPane {
             let changes = cx.subscribe(&state, |this: &mut Self, _, event: &InputEvent, cx| {
                 if matches!(event, InputEvent::Change) {
                     this.set_dirty(true, cx);
+                    cx.emit(EditorEvent::Edited);
                     this.schedule_lsp_sync(cx);
                     this.color_brackets(cx);
                 }
@@ -413,6 +416,11 @@ impl EditorPane {
 
     pub fn relative_path(&self) -> &str {
         &self.relative
+    }
+
+    /// Texto actual, con lo que no se ha guardado.
+    pub fn text(&self, cx: &App) -> SharedString {
+        self.state.read(cx).value()
     }
 
     pub fn is_dirty(&self) -> bool {

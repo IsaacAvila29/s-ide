@@ -24,6 +24,8 @@ Punto de entrada: `src/main.rs`. Abre la ventana (`open_workspace_window`), regi
 | `inline_chat.rs`, `claude.rs` | Chat con Claude dentro del editor. |
 | `terminal/` | Terminal integrada (`alacritty_terminal`). |
 | `explorer.rs`, `sidebar.rs`, `file_menu.rs`, `fsops.rs` | Explorador de archivos y operaciones sobre archivos. |
+| `transfer.rs` | Meter y sacar archivos: arrastrar con Finder, ⌘C/⌘V, importar y exportar. |
+| `markdown_view.rs` | Pestaña de vista previa de Markdown. |
 | `git.rs`, `diff_view.rs`, `source_control.rs` | Git: repositorio, diffs y control de código fuente. |
 | `palette.rs`, `picker.rs` | Paleta de comandos, selector de temas y selectores genéricos. |
 | `keymap.rs` | Tabla única de atajos con los valores por defecto de VSCode en macOS (lista en `ATAJOS.md`). |

@@ -28,11 +28,13 @@ trash = "5"
 # Misma versión que usa gpui-kit, para construir las sugerencias en línea.
 lsp-types = { version = "0.97", features = ["proposed"] }
 
-# Insignia con el número de compilación en el icono del Dock (mismas versiones que GPUI).
+# Insignia con el número de compilación en el icono del Dock y portapapeles de archivos
+# (mismas versiones que GPUI).
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
-objc2-foundation = { version = "0.3", features = ["NSString"] }
-objc2-app-kit = { version = "0.3", features = ["NSApplication", "NSDockTile", "NSResponder"] }
+objc2-foundation = { version = "0.3", features = ["NSString", "NSURL", "NSArray"] }
+# NSPasteboard: copiar archivos del explorador para pegarlos en Finder (GPUI solo los lee).
+objc2-app-kit = { version = "0.3", features = ["NSApplication", "NSDockTile", "NSResponder", "NSPasteboard"] }
 
 # El ejecutable se llama `side`, para abrir proyectos con `side .` como `code .`.
 [[bin]]

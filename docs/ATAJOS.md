@@ -50,6 +50,15 @@ básicos (copiar, pegar, deshacer, buscar, movimiento) los registra `gpui-kit`.
 | ⌘K ⌘1…5 | Plegar por nivel |
 | ⌥Z | Ajuste de línea |
 
+## Markdown y explorador
+
+| Atajo | Acción |
+|---|---|
+| ⇧⌘V | Vista previa del Markdown (en la vista previa, vuelve al texto) |
+| ⌘K V | Vista previa al lado |
+| ⌘C (explorador) | Copiar el archivo para pegarlo en Finder |
+| ⌘V (explorador) | Pegar archivos copiados en Finder (copia) |
+
 ## Estilo macOS
 
 ⌃A / ⌃E (inicio y fin de línea), ⌃F / ⌃B / ⌃P / ⌃N (mover), ⌃H / ⌃D / ⌃K (borrar),

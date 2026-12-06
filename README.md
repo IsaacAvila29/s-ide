@@ -21,6 +21,10 @@ El ejecutable se llama `side`, así que un proyecto se abre con `side .`, igual 
   Markdown, YAML, TOML, Svelte, Astro, GraphQL...).
 - Atajos de edición de VSCode en macOS: mover y duplicar líneas, cursores múltiples, unir
   líneas, etc. La lista completa está en [`docs/ATAJOS.md`](docs/ATAJOS.md).
+- **Lector de Markdown**: ⇧⌘V abre la vista previa y ⌘K V la abre al lado. También se abre con
+  el botón M↓ o con el clic derecho. Muestra títulos, tablas, código resaltado, imágenes del
+  proyecto y el frontmatter. Sigue al texto mientras escribes, y los enlaces a otros archivos
+  del proyecto los abren.
 - Formatear documento (⇧⌥F) y formatear al guardar, con formateadores externos (Prettier,
   Ruff...) o con el del servidor de lenguaje.
 
@@ -50,6 +54,12 @@ El ejecutable se llama `side`, así que un proyecto se abre con `side .`, igual 
 ### Explorador e interfaz
 - Explorador de archivos con iconos estilo Material Icon Theme; crear, renombrar y enviar a la
   papelera desde el menú contextual. Muestra los `.env` aunque estén ignorados.
+- **Meter y sacar archivos**: arrastra desde Finder o el Escritorio al explorador y el archivo
+  se *mueve* a esa carpeta del proyecto. Si arrastras del explorador a Finder o al Escritorio,
+  se deja una *copia*. Dentro del explorador, arrastrar mueve el archivo de carpeta. También
+  sirven ⌘C / ⌘V con Finder (en los dos sentidos, copiando) y, en el clic derecho,
+  «Mover archivos aquí…», «Copiar al Escritorio» y «Exportar a…». Si el nombre ya existe,
+  se usa «nombre 2», como en Finder.
 - Abrir archivo rápido (⌘P) y paleta de comandos.
 - Temas (Oscuro, Clásico XP...).
 - Proyectos recientes: sin argumentos, `side` abre la carpeta actual si es un repo, o el último

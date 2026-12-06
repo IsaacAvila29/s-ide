@@ -2,9 +2,18 @@
 
 use std::collections::{HashMap, HashSet};
 
-use gpui::{AnyElement, Context, Hsla, MouseButton, MouseDownEvent, div, prelude::*, px};
+use gpui::{
+    AnyElement, Context, ExternalPaths, Hsla, MouseButton, MouseDownEvent, div, prelude::*, px,
+};
 
-use crate::{file_menu::Target, git::ChangeKind, icons, palette, workspace::Workspace};
+use crate::{
+    file_menu::Target,
+    fsops::{self, Transfer},
+    git::ChangeKind,
+    icons, palette,
+    transfer::DraggedEntry,
+    workspace::Workspace,
+};
 
 #[derive(Debug, PartialEq)]
 pub(crate) struct TreeRow {
@@ -97,6 +106,7 @@ impl Workspace {
             changed_dirs.extend(ancestors(&change.path));
         }
         let open_path = agent.active_file().map(|tab| tab.path(cx));
+        let root = agent.worktree.path.clone();
 
         let rows: Vec<AnyElement> = visible_rows(&agent.tree_entries(), &agent.expanded)
             .into_iter()
@@ -121,6 +131,12 @@ impl Workspace {
                 };
                 let path = row.path.clone();
                 let is_dir = row.is_dir;
+                // Lo que se suelta sobre una carpeta va dentro; sobre un archivo, a su carpeta.
+                let drop_dir = match is_dir {
+                    true => path.clone(),
+                    false => fsops::parent(&path).to_string(),
+                };
+                let dragged = DraggedEntry { root: root.clone(), path: path.clone(), is_dir };
 
                 div()
                     .id(("tree-row", index))
@@ -138,6 +154,26 @@ impl Workspace {
                         let path = path.clone();
                         move |this, _, window, cx| {
                             this.activate_tree_row(path.clone(), is_dir, window, cx)
+                        }
+                    }))
+                    // Arrastrar: a otra carpeta lo mueve; fuera de la ventana (Finder, el
+                    // Escritorio) deja una copia.
+                    .on_drag(dragged, |entry, _, _, cx| cx.new(|_| entry.clone()))
+                    .external_drag_payload(|entry: &DraggedEntry, _, _| entry.external_payload())
+                    .drag_over::<DraggedEntry>(|style, _, _, _| style.bg(palette::selected_bg()))
+                    .drag_over::<ExternalPaths>(|style, _, _, _| style.bg(palette::selected_bg()))
+                    .on_drop(cx.listener({
+                        let dir = drop_dir.clone();
+                        move |this, entry: &DraggedEntry, _, cx| {
+                            cx.stop_propagation();
+                            this.move_entry(entry.path.clone(), dir.clone(), cx)
+                        }
+                    }))
+                    .on_drop(cx.listener({
+                        let dir = drop_dir.clone();
+                        move |this, paths: &ExternalPaths, _, cx| {
+                            cx.stop_propagation();
+                            this.import_paths(paths.paths().to_vec(), dir.clone(), Transfer::Move, cx)
                         }
                     }))
                     .on_mouse_down(
@@ -182,6 +218,15 @@ impl Workspace {
                     .min_h_0()
                     .overflow_y_scroll()
                     .track_scroll(&self.tree_scroll)
+                    // Soltar en el hueco bajo los archivos: a la raíz del proyecto.
+                    .drag_over::<ExternalPaths>(|style, _, _, _| style.bg(palette::hover_bg()))
+                    .drag_over::<DraggedEntry>(|style, _, _, _| style.bg(palette::hover_bg()))
+                    .on_drop(cx.listener(|this, entry: &DraggedEntry, _, cx| {
+                        this.move_entry(entry.path.clone(), String::new(), cx)
+                    }))
+                    .on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| {
+                        this.import_paths(paths.paths().to_vec(), String::new(), Transfer::Move, cx)
+                    }))
                     // Clic derecho en el hueco bajo los archivos: la raíz del proyecto.
                     .on_mouse_down(
                         MouseButton::Right,

@@ -99,6 +99,16 @@ impl Workspace {
                     .text_color(palette::removed())
                     .child(message)
             }))
+            .children(self.notice.clone().map(|notice| {
+                div()
+                    .flex_none()
+                    .p_2()
+                    .border_t_1()
+                    .border_color(palette::border())
+                    .text_xs()
+                    .text_color(palette::text_muted())
+                    .child(notice)
+            }))
             .into_any_element()
     }
 

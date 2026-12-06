@@ -14,6 +14,7 @@ mod inline_chat;
 mod keymap;
 mod layout;
 mod lsp;
+mod markdown_view;
 mod palette;
 mod picker;
 mod recent;
@@ -22,6 +23,7 @@ mod source_control;
 mod statusbar;
 mod syntax;
 mod terminal;
+mod transfer;
 mod workspace;
 
 use gpui::{App, AppContext, Bounds, WindowBounds, WindowOptions, px, size};

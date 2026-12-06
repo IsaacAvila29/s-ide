@@ -58,6 +58,12 @@ enum Command {
     CloseSaved,
     CloseAll,
     Split,
+    Preview,
+    Copy,
+    Paste,
+    Import,
+    CopyToDesktop,
+    Export,
 }
 
 /// Opciones del menú; `None` es un separador.
@@ -72,6 +78,9 @@ fn entries(target: &Target) -> Vec<Option<(&'static str, Command)>> {
             None,
             Some(("Dividir a la derecha", Command::Split)),
             None,
+            Some(("Copiar al Escritorio", Command::CopyToDesktop)),
+            Some(("Exportar a…", Command::Export)),
+            None,
             Some(("Copiar ruta", Command::CopyPath)),
             Some(("Copiar ruta relativa", Command::CopyRelativePath)),
             None,
@@ -80,12 +89,25 @@ fn entries(target: &Target) -> Vec<Option<(&'static str, Command)>> {
         ];
     }
     let mut entries = Vec::new();
-    if matches!(target, Target::File(_)) {
+    if let Target::File(path) = target {
         entries.push(Some(("Abrir", Command::Open)));
+        if crate::markdown_view::is_markdown(path) {
+            entries.push(Some(("Abrir vista previa", Command::Preview)));
+        }
         entries.push(None);
     }
     entries.push(Some(("Nuevo archivo…", Command::NewFile)));
     entries.push(Some(("Nueva carpeta…", Command::NewFolder)));
+    entries.push(Some(("Mover archivos aquí…", Command::Import)));
+    entries.push(None);
+    if !matches!(target, Target::Root) {
+        entries.push(Some(("Copiar", Command::Copy)));
+    }
+    entries.push(Some(("Pegar", Command::Paste)));
+    if !matches!(target, Target::Root) {
+        entries.push(Some(("Copiar al Escritorio", Command::CopyToDesktop)));
+        entries.push(Some(("Exportar a…", Command::Export)));
+    }
     entries.push(None);
     entries.push(Some(("Mostrar en Finder", Command::Reveal)));
     entries.push(Some(("Abrir en la terminal", Command::OpenTerminal)));
@@ -250,6 +272,15 @@ impl Workspace {
                 let Target::Tab { group, index, .. } = target else { return };
                 self.split_editor(group, Some(index), window, cx);
             }
+            Command::Preview => self.open_preview(target.path().to_string(), false, window, cx),
+            Command::Copy => self.copy_entries(vec![target.path().to_string()], cx),
+            Command::Paste => self.paste_entries(target.dir(), cx),
+            Command::Import => self.prompt_import(target.dir(), window, cx),
+            Command::CopyToDesktop => match fsops::desktop() {
+                Some(desktop) => self.export_entries(vec![target.path().to_string()], desktop, cx),
+                None => self.message = Some("No se encontró el Escritorio".into()),
+            },
+            Command::Export => self.prompt_export(vec![target.path().to_string()], window, cx),
         }
     }
 
@@ -298,35 +329,52 @@ impl Workspace {
         match fsops::rename(&root, &path, name) {
             Ok(renamed) => {
                 self.message = None;
-                if let Some(agent) = self.agents.get_mut(self.active) {
-                    // Los archivos abiertos, las carpetas expandidas y la selección siguen
-                    // al nombre nuevo.
-                    let panes: Vec<_> = agent.tabs().filter_map(|tab| tab.editor().cloned()).collect();
-                    for pane in panes {
-                        let current = pane.read(cx).relative_path().to_string();
-                        if let Some(moved) = fsops::moved(&current, &path, &renamed) {
-                            let absolute = root.join(&moved);
-                            pane.update(cx, |pane, cx| pane.retarget(absolute, moved, cx));
-                        }
-                    }
-                    agent.expanded = agent
-                        .expanded
-                        .drain()
-                        .map(|dir| fsops::moved(&dir, &path, &renamed).unwrap_or(dir))
-                        .collect();
-                    for dir in &mut agent.empty_dirs {
-                        if let Some(moved) = fsops::moved(dir, &path, &renamed) {
-                            *dir = moved;
-                        }
-                    }
-                    agent.expanded.extend(crate::explorer::ancestors(&renamed));
-                    agent.tree_selected = Some(renamed);
-                }
+                self.follow_move(&path, &renamed, cx);
                 self.reload_files(cx);
             }
             Err(error) => self.message = Some(error.to_string().into()),
         }
         cx.notify();
+    }
+
+    /// Tras renombrar o mover `old` a `new`: los archivos abiertos, sus vistas previas, las
+    /// carpetas expandidas y la selección siguen a la ruta nueva.
+    pub(crate) fn follow_move(&mut self, old: &str, new: &str, cx: &mut Context<Self>) {
+        let Some(agent) = self.agents.get_mut(self.active) else { return };
+        let root = agent.worktree.path.clone();
+        let panes: Vec<_> = agent.tabs().filter_map(|tab| tab.editor().cloned()).collect();
+        for pane in panes {
+            let current = pane.read(cx).relative_path().to_string();
+            if let Some(moved) = fsops::moved(&current, old, new) {
+                let absolute = root.join(&moved);
+                pane.update(cx, |pane, cx| pane.retarget(absolute, moved, cx));
+            }
+        }
+        let previews: Vec<_> = agent
+            .tabs()
+            .filter_map(|tab| match &tab.view {
+                crate::workspace::TabView::Markdown(preview) => Some(preview.clone()),
+                _ => None,
+            })
+            .collect();
+        for preview in previews {
+            let current = preview.read(cx).path().to_string();
+            if let Some(moved) = fsops::moved(&current, old, new) {
+                preview.update(cx, |preview, cx| preview.retarget(moved, cx));
+            }
+        }
+        agent.expanded = agent
+            .expanded
+            .drain()
+            .map(|dir| fsops::moved(&dir, old, new).unwrap_or(dir))
+            .collect();
+        for dir in &mut agent.empty_dirs {
+            if let Some(moved) = fsops::moved(dir, old, new) {
+                *dir = moved;
+            }
+        }
+        agent.expanded.extend(crate::explorer::ancestors(new));
+        agent.tree_selected = Some(new.to_string());
     }
 
     pub(crate) fn trash_entry(&mut self, path: String, window: &mut Window, cx: &mut Context<Self>) {
