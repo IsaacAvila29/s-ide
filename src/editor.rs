@@ -10,13 +10,13 @@ use std::{
 
 use anyhow::{Context as _, bail};
 use gpui::{
-    App, ClipboardItem, Context, Entity, EventEmitter, FocusHandle, Focusable,
+    App, ClipboardItem, Context, Entity, EventEmitter, FocusHandle, Focusable, HighlightStyle,
     SharedString, Subscription, Task, Window, div, prelude::*, px, rgb,
 };
 use gpui_kit::component::input::{
     CompletionProvider, DefinitionProvider, Editor, EditorState, Escape, HoverProvider, Input, InputEditsEvent, InputEvent, InputState, Position,
     ShowDocumentHandler, Copy as InputCopy, Cut as InputCut, Enter as InputEnter,
-    IndentInline as InputTab, Paste as InputPaste,
+    IndentInline as InputTab, Paste as InputPaste, TextDecoration, TextDecorationCollection,
 };
 
 use gpui_kit::component::highlighter::{Diagnostic, DiagnosticSeverity};
@@ -37,7 +37,11 @@ use crate::{
         ShrinkSelection, ToggleBlockComment, ToggleFold, ToggleWordWrap, Transpose,
         TrimWhitespace, Unfold, UnfoldAll,
     },
+    syntax::brackets,
 };
+
+/// Colores de los paréntesis por nivel de anidación (se repiten).
+const BRACKET_COLORS: [u32; 3] = [0xffd700, 0xda70d6, 0x179fff];
 
 /// Líneas de la propuesta de Claude que se muestran antes de aplicar.
 const PREVIEW_LINES: usize = 400;
@@ -106,8 +110,11 @@ pub struct EditorPane {
     _diagnostics: Task<()>,
     /// Formato en curso; soltarlo lo cancela.
     _format: Task<()>,
+    /// Paréntesis coloreados por nivel.
+    brackets: TextDecorationCollection,
     _changes: Subscription,
     _edits: Subscription,
+    _theme: Subscription,
 }
 
 impl EventEmitter<EditorEvent> for EditorPane {}
@@ -172,10 +179,16 @@ impl EditorPane {
                     this.set_dirty(true, cx);
                     cx.emit(EditorEvent::Edited);
                     this.schedule_lsp_sync(cx);
+                    this.color_brackets(cx);
                 }
             });
             let edits = cx.subscribe(&state, |this: &mut Self, _, event: &InputEditsEvent, cx| {
                 this.place_pending_cursor(event, cx)
+            });
+            let brackets =
+                state.update(cx, |state, cx| state.create_decorations_collection(Vec::new(), cx));
+            let theme = cx.observe_global::<gpui_kit::component::Theme>(|this: &mut Self, cx| {
+                this.color_brackets(cx)
             });
             let mut this = Self {
                 path,
@@ -193,11 +206,26 @@ impl EditorPane {
                 _diagnostics: Task::ready(()),
                 _format: Task::ready(()),
                 _changes: changes,
+                brackets,
                 _edits: edits,
+                _theme: theme,
             };
+            this.color_brackets(cx);
             this.attach_providers(&text, cx);
             this
         }))
+    }
+
+    fn color_brackets(&mut self, cx: &mut Context<Self>) {
+        let text = self.state.read(cx).value();
+        let decorations = brackets::levels(&language_for(&self.path), &text)
+            .into_iter()
+            .map(|(range, depth)| {
+                let color = Some(rgb(BRACKET_COLORS[depth % BRACKET_COLORS.len()]).into());
+                TextDecoration::new(range, HighlightStyle { color, ..Default::default() })
+            })
+            .collect();
+        self.brackets.set(decorations, cx);
     }
 
     /// Carpeta del proyecto: la ruta sin la parte relativa. `None` si el archivo está
@@ -531,6 +559,7 @@ impl EditorPane {
             state.set_selected_range(cursor..cursor, cx);
             state.set_scroll_offset(scroll, cx);
         });
+        self.color_brackets(cx);
         cx.notify();
     }
 
@@ -883,10 +912,10 @@ impl EditorPane {
 
     fn render_chat(&self, chat: &Chat, cx: &mut Context<Self>) -> impl IntoElement {
         let (hint, hint_color) = match &chat.status {
-            ChatStatus::Asking => ("Enter envía · Esc cierra".into(), rgb(0x6d6d6d)),
-            ChatStatus::Running => ("Claude está escribiendo… · Esc cancela".into(), rgb(0x316ac5)),
-            ChatStatus::Ready => ("Tab o Enter aplica · Esc descarta".into(), rgb(0x008000)),
-            ChatStatus::Failed(error) => (error.clone(), rgb(0xc00000)),
+            ChatStatus::Asking => ("Enter envía · Esc cierra".into(), rgb(0x858585)),
+            ChatStatus::Running => ("Claude está escribiendo… · Esc cancela".into(), rgb(0x0078d4)),
+            ChatStatus::Ready => ("Tab o Enter aplica · Esc descarta".into(), rgb(0x73c991)),
+            ChatStatus::Failed(error) => (error.clone(), rgb(0xf14c4c)),
         };
         let total = chat.proposal.lines().count();
         let lines: Vec<SharedString> = chat
@@ -909,15 +938,15 @@ impl EditorPane {
             .flex_none()
             .gap_1()
             .p_2()
-            .bg(rgb(0xece9d8))
+            .bg(rgb(0x252526))
             .border_b_1()
-            .border_color(rgb(0x316ac5))
+            .border_color(rgb(0x0078d4))
             .child(
                 div()
                     .flex()
                     .items_center()
                     .gap_2()
-                    .child(div().flex_none().text_color(rgb(0x316ac5)).child("✦"))
+                    .child(div().flex_none().text_color(rgb(0x0078d4)).child("✦"))
                     .child(div().flex_1().min_w_0().child(Input::new(&chat.input)))
                     .child(
                         div()
@@ -928,8 +957,8 @@ impl EditorPane {
                             .justify_center()
                             .size(px(24.0))
                             .rounded_sm()
-                            .text_color(rgb(0x6d6d6d))
-                            .hover(|el| el.bg(rgb(0xc1d2ee)).text_color(rgb(0x000000)))
+                            .text_color(rgb(0x858585))
+                            .hover(|el| el.bg(rgb(0x37373d)).text_color(rgb(0xcccccc)))
                             .on_click(cx.listener(|this, _, window, cx| this.close_chat(window, cx)))
                             .child("×"),
                     ),
@@ -942,14 +971,14 @@ impl EditorPane {
                         .overflow_y_scroll()
                         .p_2()
                         .rounded_sm()
-                        .bg(rgb(0xffffff))
-                        .font_family("Courier New")
+                        .bg(rgb(0x1f1f1f))
+                        .font_family("Menlo")
                         .text_xs()
                         .children(lines.into_iter().map(|line| div().flex_none().child(line)))
                         .when(total > PREVIEW_LINES, |el| {
                             el.child(
                                 div()
-                                    .text_color(rgb(0x6d6d6d))
+                                    .text_color(rgb(0x858585))
                                     .child(format!("… y {} líneas más", total - PREVIEW_LINES)),
                             )
                         }),
@@ -1060,7 +1089,7 @@ impl Render for EditorPane {
             .flex()
             .flex_col()
             .size_full()
-            .bg(rgb(0xffffff))
+            .bg(rgb(0x1f1f1f))
             .children(self.chat.as_ref().map(|chat| self.render_chat(chat, cx).into_any_element()))
             .child(
                 div()

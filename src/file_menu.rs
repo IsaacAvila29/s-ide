@@ -147,7 +147,7 @@ impl Workspace {
                 None => div()
                     .h(px(1.0))
                     .my_1()
-                    .bg(rgb(0xaca899))
+                    .bg(rgb(0x2b2b2b))
                     .into_any_element(),
                 Some((label, command)) => div()
                     .id(("menu-item", index))
@@ -155,7 +155,7 @@ impl Workspace {
                     .items_center()
                     .h(px(22.0))
                     .px_4()
-                    .hover(|el| el.bg(rgb(0x316ac5)).text_color(gpui::white()))
+                    .hover(|el| el.bg(rgb(0x0078d4)).text_color(gpui::white()))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         if let Some(menu) = this.context_menu.take() {
                             this.run_menu_command(command, menu.target, window, cx);
@@ -189,9 +189,9 @@ impl Workspace {
                         .top(menu.position.y)
                         .min_w(px(190.0))
                         .py_1()
-                        .bg(rgb(0xece9d8))
+                        .bg(rgb(0x252526))
                         .border_1()
-                        .border_color(rgb(0xaca899))
+                        .border_color(rgb(0x2b2b2b))
                         .shadow_md()
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                         .children(rows),

@@ -38,12 +38,12 @@ impl Render for DraggedEntry {
             .px_3()
             .py_1()
             .rounded_sm()
-            .bg(rgb(0xece9d8))
+            .bg(rgb(0x252526))
             .border_1()
-            .border_color(rgb(0x316ac5))
-            .text_color(rgb(0x000000))
-            .text_size(px(12.0))
-            .font_family("Tahoma")
+            .border_color(rgb(0x0078d4))
+            .text_color(rgb(0xcccccc))
+            .text_size(px(13.0))
+            .font_family(".SystemUIFont")
             .child(name)
     }
 }

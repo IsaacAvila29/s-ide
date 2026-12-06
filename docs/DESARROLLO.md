@@ -28,7 +28,7 @@ Punto de entrada: `src/main.rs`. Abre la ventana (`open_workspace_window`), regi
 | `markdown_view.rs` | Pestaña de vista previa de Markdown. |
 | `git.rs`, `diff_view.rs`, `source_control.rs` | Git: repositorio, diffs y control de código fuente. |
 | `picker.rs` | Paleta de comandos y selectores genéricos. |
-| `appearance.rs` | Fuentes y colores de los componentes de `gpui-kit` y del resaltado de sintaxis. Los colores de nuestras vistas van escritos en cada una (`.bg(rgb(0xece9d8))`). |
+| `appearance.rs` | Fuentes y colores de los componentes de `gpui-kit` y del resaltado de sintaxis. Los colores de nuestras vistas van escritos en cada una (`.bg(rgb(0x252526))`). |
 | `keymap.rs` | Tabla única de atajos con los valores por defecto de VSCode en macOS (lista en `ATAJOS.md`). |
 | `statusbar.rs`, `layout.rs` | Barra de estado y disposición de paneles. |
 | `recent.rs` | Lista de proyectos recientes. |

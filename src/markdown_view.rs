@@ -152,13 +152,13 @@ impl Render for MarkdownView {
             .h(px(26.0))
             .px_3()
             .text_xs()
-            .text_color(rgb(0x6d6d6d))
+            .text_color(rgb(0x858585))
             .child(
                 div()
                     .id("markdown-open-source")
                     .px_2()
                     .rounded_sm()
-                    .hover(|el| el.bg(rgb(0xc1d2ee)).text_color(rgb(0x000000)))
+                    .hover(|el| el.bg(rgb(0x37373d)).text_color(rgb(0xcccccc)))
                     .on_click(cx.listener(move |_, _, _, cx| {
                         cx.emit(MarkdownEvent::OpenSource(path.clone()))
                     }))
@@ -169,7 +169,7 @@ impl Render for MarkdownView {
             Some(error) => div()
                 .flex_1()
                 .p_4()
-                .text_color(rgb(0xc00000))
+                .text_color(rgb(0xf14c4c))
                 .child(error.clone())
                 .into_any_element(),
             None => {
@@ -213,8 +213,8 @@ impl Render for MarkdownView {
             .flex()
             .flex_col()
             .size_full()
-            .bg(rgb(0xffffff))
-            .text_color(rgb(0x000000))
+            .bg(rgb(0x1f1f1f))
+            .text_color(rgb(0xcccccc))
             .child(header)
             .child(body)
     }

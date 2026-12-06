@@ -1687,8 +1687,8 @@ impl Workspace {
                 .items_center()
                 .justify_center()
                 .border_l_1()
-                .border_color(rgb(0xaca899))
-                .text_color(rgb(0x6d6d6d))
+                .border_color(rgb(0x2b2b2b))
+                .text_color(rgb(0x858585))
                 .child("Cmd+O abre un proyecto")
                 .into_any_element();
         };
@@ -1775,10 +1775,10 @@ impl Render for Workspace {
             .flex()
             .flex_col()
             .size_full()
-            .bg(rgb(0xffffff))
-            .text_color(rgb(0x000000))
-            .font_family("Tahoma")
-            .text_size(px(12.0))
+            .bg(rgb(0x1f1f1f))
+            .text_color(rgb(0xcccccc))
+            .font_family(".SystemUIFont")
+            .text_size(px(13.0))
             .on_action(cx.listener(|this, _: &Quit, window, cx| {
                 if this.confirm_quit(window, cx) {
                     cx.quit();

@@ -145,10 +145,10 @@ impl TerminalTabs {
             .pl_3()
             .pr_1()
             .border_r_1()
-            .border_color(rgb(0xaca899))
-            .text_color(if active { rgb(0x000000) } else { rgb(0x6d6d6d) })
-            .when(active, |tab| tab.bg(rgb(0xffffff)))
-            .hover(|tab| tab.text_color(rgb(0x000000)))
+            .border_color(rgb(0x2b2b2b))
+            .text_color(if active { rgb(0xcccccc) } else { rgb(0x858585) })
+            .when(active, |tab| tab.bg(rgb(0x1f1f1f)))
+            .hover(|tab| tab.text_color(rgb(0xcccccc)))
             .on_click(cx.listener(move |this, _, window, cx| this.activate(index, window, cx)))
             .child(div().truncate().child(title))
             .child(
@@ -162,7 +162,7 @@ impl TerminalTabs {
                     .invisible()
                     .when(active, |close| close.visible())
                     .group_hover("terminal-tab", |close| close.visible())
-                    .hover(|close| close.bg(rgb(0xc1d2ee)))
+                    .hover(|close| close.bg(rgb(0x37373d)))
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .on_click(cx.listener(move |this, _, window, cx| this.close(index, window, cx)))
                     .child("×"),
@@ -182,7 +182,7 @@ impl Render for TerminalTabs {
                 .flex()
                 .items_center()
                 .justify_center()
-                .text_color(rgb(0x6d6d6d))
+                .text_color(rgb(0x858585))
                 .child(
                     self.error
                         .clone()
@@ -202,18 +202,18 @@ impl Render for TerminalTabs {
             .flex()
             .flex_col()
             .size_full()
-            .bg(rgb(0xffffff))
+            .bg(rgb(0x1f1f1f))
             .border_l_1()
-            .border_color(rgb(0xaca899))
+            .border_color(rgb(0x2b2b2b))
             .child(
                 div()
                     .flex()
                     .flex_none()
                     .items_center()
                     .h(px(32.0))
-                    .bg(rgb(0xece9d8))
+                    .bg(rgb(0x252526))
                     .border_b_1()
-                    .border_color(rgb(0xaca899))
+                    .border_color(rgb(0x2b2b2b))
                     .children(tabs)
                     .child(
                         div()
@@ -224,9 +224,9 @@ impl Render for TerminalTabs {
                             .size(px(24.0))
                             .mx_1()
                             .rounded_sm()
-                            .text_color(rgb(0x6d6d6d))
+                            .text_color(rgb(0x858585))
                             .hover(|button| {
-                                button.bg(rgb(0xc1d2ee)).text_color(rgb(0x000000))
+                                button.bg(rgb(0x37373d)).text_color(rgb(0xcccccc))
                             })
                             .on_click(cx.listener(|this, _, window, cx| this.add(window, cx)))
                             .child("+"),
@@ -239,9 +239,9 @@ impl Render for TerminalTabs {
                             .justify_center()
                             .size(px(24.0))
                             .rounded_sm()
-                            .text_color(rgb(0x6d6d6d))
+                            .text_color(rgb(0x858585))
                             .hover(|button| {
-                                button.bg(rgb(0xc1d2ee)).text_color(rgb(0x000000))
+                                button.bg(rgb(0x37373d)).text_color(rgb(0xcccccc))
                             })
                             // El foco pasa a esta división para que el espacio de trabajo
                             // sepa cuál partir.

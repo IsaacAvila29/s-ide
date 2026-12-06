@@ -110,7 +110,7 @@ impl Render for DiffView {
             Some(error) => div()
                 .flex_1()
                 .p_4()
-                .text_color(rgb(0xc00000))
+                .text_color(rgb(0xf14c4c))
                 .child(error.clone())
                 .into_any_element(),
             None => {
@@ -132,7 +132,7 @@ impl Render for DiffView {
             .flex()
             .flex_col()
             .size_full()
-            .bg(rgb(0xffffff))
+            .bg(rgb(0x1f1f1f))
             .child(
                 div()
                     .flex()
@@ -144,8 +144,8 @@ impl Render for DiffView {
                     .px_3()
                     .text_xs()
                     .border_b_1()
-                    .border_color(rgb(0xaca899))
-                    .text_color(rgb(0x6d6d6d))
+                    .border_color(rgb(0x2b2b2b))
+                    .text_color(rgb(0x858585))
                     .child(
                         div()
                             .flex()
@@ -155,8 +155,8 @@ impl Render for DiffView {
                                 true => "Cambios en stage (índice ↔ HEAD)",
                                 false => "Cambios sin stage (carpeta de trabajo ↔ índice)",
                             }))
-                            .child(div().text_color(rgb(0x008000)).child(format!("+{added}")))
-                            .child(div().text_color(rgb(0xc00000)).child(format!("−{removed}"))),
+                            .child(div().text_color(rgb(0x73c991)).child(format!("+{added}")))
+                            .child(div().text_color(rgb(0xf14c4c)).child(format!("−{removed}"))),
                     )
                     .when(!deleted, |el| {
                         el.child(
@@ -165,7 +165,7 @@ impl Render for DiffView {
                                 .flex_none()
                                 .px_2()
                                 .rounded_sm()
-                                .hover(|el| el.bg(rgb(0xc1d2ee)).text_color(rgb(0x000000)))
+                                .hover(|el| el.bg(rgb(0x37373d)).text_color(rgb(0xcccccc)))
                                 .on_click(cx.listener(move |_, _, _, cx| {
                                     cx.emit(DiffEvent::OpenFile(path.clone()))
                                 }))
@@ -179,7 +179,7 @@ impl Render for DiffView {
                     .flex_col()
                     .flex_1()
                     .min_h_0()
-                    .font_family("Courier New")
+                    .font_family("Menlo")
                     .text_size(px(13.0))
                     .child(body),
             )
@@ -204,15 +204,15 @@ fn render_line(line: &DiffLine) -> gpui::AnyElement {
             .pr_2()
             .flex()
             .justify_end()
-            .text_color(rgb(0x6d6d6d))
+            .text_color(rgb(0x858585))
             .child(n.map(|n| n.to_string()).unwrap_or_default())
     };
     let (sign, color, background) = match line.kind {
-        DiffLineKind::Added => ("+", rgb(0x000000), Some(rgb(0x008000).opacity(0.14))),
-        DiffLineKind::Removed => ("−", rgb(0x000000), Some(rgb(0xc00000).opacity(0.14))),
-        DiffLineKind::Hunk => ("", rgb(0x316ac5), Some(rgb(0xe0e8f6))),
-        DiffLineKind::Note => ("", rgb(0x6d6d6d), None),
-        DiffLineKind::Context => (" ", rgb(0x000000), None),
+        DiffLineKind::Added => ("+", rgb(0xcccccc), Some(rgb(0x73c991).opacity(0.14))),
+        DiffLineKind::Removed => ("−", rgb(0xcccccc), Some(rgb(0xf14c4c).opacity(0.14))),
+        DiffLineKind::Hunk => ("", rgb(0x0078d4), Some(rgb(0x2a2d2e))),
+        DiffLineKind::Note => ("", rgb(0x858585), None),
+        DiffLineKind::Context => (" ", rgb(0xcccccc), None),
     };
     let text = display_text(line);
     div()
@@ -224,7 +224,7 @@ fn render_line(line: &DiffLine) -> gpui::AnyElement {
         .when_some(background, |el, bg| el.bg(bg))
         .child(number(line.old))
         .child(number(line.new))
-        .child(div().flex_none().w(px(16.0)).text_color(rgb(0x6d6d6d)).child(sign))
+        .child(div().flex_none().w(px(16.0)).text_color(rgb(0x858585)).child(sign))
         .child(div().flex_none().pr_4().child(text))
         .into_any_element()
 }

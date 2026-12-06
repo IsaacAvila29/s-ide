@@ -177,7 +177,7 @@ impl Workspace {
             return div()
                 .flex_1()
                 .p_3()
-                .text_color(rgb(0x6d6d6d))
+                .text_color(rgb(0x858585))
                 .child("Esta carpeta no es un repositorio git.")
                 .into_any_element();
         }
@@ -236,7 +236,7 @@ impl Workspace {
                     .px_3()
                     .py_1()
                     .text_xs()
-                    .text_color(rgb(0x6d6d6d))
+                    .text_color(rgb(0x858585))
                     .child("Sin cambios en la carpeta de trabajo")
                     .into_any_element(),
             );
@@ -271,7 +271,7 @@ impl Workspace {
                                     .justify_center()
                                     .h(px(26.0))
                                     .rounded_sm()
-                                    .bg(rgb(0x316ac5))
+                                    .bg(rgb(0x0078d4))
                                     .text_color(gpui::white())
                                     .when(busy, |el| el.opacity(0.6))
                                     .hover(|el| el.opacity(0.85))
@@ -289,9 +289,9 @@ impl Workspace {
                                     .px_2()
                                     .rounded_sm()
                                     .border_1()
-                                    .border_color(rgb(0xaca899))
+                                    .border_color(rgb(0x2b2b2b))
                                     .text_xs()
-                                    .hover(|el| el.bg(rgb(0xe0e8f6)))
+                                    .hover(|el| el.bg(rgb(0x2a2d2e)))
                                     .on_click(cx.listener(|this, _, window, cx| this.sync(window, cx)))
                                     .child(sync_label),
                             ),
@@ -331,8 +331,8 @@ impl Workspace {
                 .justify_center()
                 .size(px(20.0))
                 .rounded_sm()
-                .text_color(rgb(0x6d6d6d))
-                .hover(|el| el.bg(rgb(0xc1d2ee)).text_color(rgb(0x000000)))
+                .text_color(rgb(0x858585))
+                .hover(|el| el.bg(rgb(0x37373d)).text_color(rgb(0xcccccc)))
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         };
 
@@ -345,7 +345,7 @@ impl Workspace {
             .h(px(22.0))
             .pl_3()
             .pr_1()
-            .hover(|el| el.bg(rgb(0xe0e8f6)))
+            .hover(|el| el.bg(rgb(0x2a2d2e)))
             .on_click(cx.listener({
                 let path = path.clone();
                 move |this, _, window, cx| this.open_diff(path.clone(), staged, untracked, window, cx)
@@ -363,7 +363,7 @@ impl Workspace {
                             .when(deleted, |el| el.line_through())
                             .child(name),
                     )
-                    .child(div().truncate().text_xs().text_color(rgb(0x6d6d6d)).child(dir)),
+                    .child(div().truncate().text_xs().text_color(rgb(0x858585)).child(dir)),
             );
 
         let hover_actions = div()
@@ -448,8 +448,7 @@ fn section_header(
         .pr_1()
         .mt_1()
         .text_xs()
-        .text_color(rgb(0xffffff))
-        .font_weight(gpui::FontWeight::BOLD)
+        .text_color(rgb(0x858585))
         .child(format!("{title}  {count}"))
         .children(action.map(|(label, _tooltip, handler)| {
             div()
@@ -460,8 +459,8 @@ fn section_header(
                 .size(px(20.0))
                 .rounded_sm()
                 .text_sm()
-                .text_color(rgb(0x6d6d6d))
-                .hover(|el| el.bg(rgb(0xc1d2ee)).text_color(rgb(0x000000)))
+                .text_color(rgb(0x858585))
+                .hover(|el| el.bg(rgb(0x37373d)).text_color(rgb(0xcccccc)))
                 .on_click(handler)
                 .child(label)
         }))

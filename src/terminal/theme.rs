@@ -1,4 +1,4 @@
-//! Colores de la terminal, al estilo de la consola cmd.exe de Windows XP.
+//! Colores de la terminal, al estilo de la terminal de VSCode.
 
 use alacritty_terminal::{
     term::color::Colors,
@@ -11,16 +11,16 @@ pub fn hex(value: u32) -> Hsla {
 }
 
 pub fn background() -> u32 {
-    0x000000
+    0x1e1e1e
 }
 pub fn foreground() -> u32 {
-    0xc0c0c0
+    0xcccccc
 }
 pub fn cursor() -> u32 {
-    0xc0c0c0
+    0xaeafad
 }
 pub fn selection() -> u32 {
-    0x316ac5
+    0x264f78
 }
 
 fn from_hex(value: u32) -> Rgb {
@@ -32,11 +32,10 @@ fn dim(color: Rgb) -> Rgb {
     Rgb { r: scale(color.r), g: scale(color.g), b: scale(color.b) }
 }
 
-/// Los 16 colores básicos: 8 normales y 8 brillantes. El azul es algo más claro que el VGA
-/// para que se lea sobre negro.
+/// Los 16 colores básicos: 8 normales y 8 brillantes.
 const ANSI: [u32; 16] = [
-    0x000000, 0xc00000, 0x00a000, 0xa0a000, 0x2a5fd0, 0xa000a0, 0x00a0a0, 0xc0c0c0, 0x808080,
-    0xff4040, 0x40ff40, 0xffff40, 0x5c8cff, 0xff40ff, 0x40ffff, 0xffffff,
+    0x000000, 0xcd3131, 0x0dbc79, 0xe5e510, 0x2472c8, 0xbc3fbc, 0x11a8cd, 0xe5e5e5, 0x666666,
+    0xf14c4c, 0x23d18b, 0xf5f543, 0x3b8eea, 0xd670d6, 0x29b8db, 0xffffff,
 ];
 
 /// Color de la paleta xterm de 256 entradas.

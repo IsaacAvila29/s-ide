@@ -18,11 +18,11 @@ fn cell(id: &'static str, text: impl Into<SharedString>, url: Option<String>) ->
         .h_full()
         .px_2()
         .border_r_1()
-        .border_color(rgb(0xaca899))
+        .border_color(rgb(0x2b2b2b))
         .child(text.into());
     match url {
         Some(url) => cell
-            .hover(|el| el.bg(rgb(0xe0e8f6)))
+            .hover(|el| el.bg(rgb(0x2a2d2e)))
             .on_click(move |_, _, cx| cx.open_url(&url))
             .into_any_element(),
         None => cell.into_any_element(),
@@ -102,9 +102,9 @@ impl Workspace {
             .items_center()
             .justify_between()
             .h(px(22.0))
-            .bg(rgb(0xece9d8))
+            .bg(rgb(0x252526))
             .border_t_1()
-            .border_color(rgb(0xaca899))
+            .border_color(rgb(0x2b2b2b))
             .text_xs()
             .child(div().flex().items_center().h_full().min_w_0().overflow_hidden().children(cells))
             .into_any_element()
