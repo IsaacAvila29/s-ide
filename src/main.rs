@@ -17,6 +17,7 @@ mod layout;
 mod lsp;
 mod markdown_view;
 mod picker;
+mod project_color;
 mod recent;
 mod sidebar;
 mod source_control;

@@ -13,6 +13,7 @@ use gpui::{
     Window, div, prelude::*, px, rgb,
 };
 use gpui_kit::component::{
+    color_picker::{ColorPickerEvent, ColorPickerState},
     h_resizable,
     input::{InputEvent, InputState},
     resizable_panel, v_resizable,
@@ -311,6 +312,11 @@ pub struct Workspace {
     /// Operación de git en curso (commit, sincronizar…), para no lanzar dos a la vez.
     pub(crate) git_busy: Option<&'static str>,
     _commit_events: Subscription,
+    /// Selector del color de la barra del proyecto (ver `project_color.rs`).
+    pub(crate) project_color: Entity<ColorPickerState>,
+    _project_color_changes: Subscription,
+    /// Guardado pendiente del color: se espera a que se deje de arrastrar el deslizador.
+    _project_color_save: Task<()>,
     focus: FocusHandle,
     pub(crate) explorer_focus: FocusHandle,
     /// Desplazamiento del árbol, para llevar a la vista el archivo que se abre.
@@ -358,6 +364,20 @@ impl Workspace {
                 }
             });
 
+        let project_color = cx.new(|cx| ColorPickerState::new(window, cx));
+        // Al elegir un color se guarda para el proyecto abierto, medio segundo después: al
+        // arrastrar un deslizador llegan muchos cambios seguidos y solo se guarda el último.
+        let project_color_changes = cx.subscribe(&project_color, |this, _, event: &ColorPickerEvent, cx| {
+            let ColorPickerEvent::Change(Some(color)) = *event else { return };
+            if let Some(main) = this.main.clone() {
+                this._project_color_save = cx.spawn(async move |_, cx| {
+                    cx.background_executor().timer(Duration::from_millis(500)).await;
+                    crate::project_color::guardar_color(&main, color);
+                });
+            }
+            cx.notify();
+        });
+
         let mut this = Self {
             main: None,
             is_repository: false,
@@ -373,6 +393,9 @@ impl Workspace {
             commit_input,
             git_busy: None,
             _commit_events: commit_events,
+            project_color,
+            _project_color_changes: project_color_changes,
+            _project_color_save: Task::ready(()),
             focus: cx.focus_handle(),
             explorer_focus: cx.focus_handle(),
             tree_scroll: ScrollHandle::new(),
@@ -418,6 +441,11 @@ impl Workspace {
         let name = main.file_name().map(|n| n.to_string_lossy().into_owned());
         window.set_window_title(&format!("{} — S-IDE", name.unwrap_or_default()));
         recent::remember(&main);
+        let color = crate::project_color::color_de(&main);
+        self.project_color.update(cx, |state, cx| match color {
+            Some(color) => state.set_value(color, window, cx),
+            None => state.clear_value(window, cx),
+        });
         self.main = Some(main);
         self.agents = worktrees.into_iter().map(Agent::new).collect();
         // Arranca en el worktree desde el que se abrió, si es uno de ellos.

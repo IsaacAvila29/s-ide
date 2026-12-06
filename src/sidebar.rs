@@ -1,9 +1,11 @@
 //! Barra lateral: un agente por worktree.
 
-use gpui::{AnyElement, Context, MouseButton, div, prelude::*, px, rgb};
+use gpui::{AnyElement, Context, Hsla, MouseButton, div, prelude::*, px, rgb};
+use gpui_kit::component::{Sizable, color_picker::ColorPicker};
 
 use crate::{
     keymap::{NewAgent, OpenRepository},
+    project_color::{FONDO_POR_DEFECTO, texto_sobre},
     workspace::{SidebarView, Workspace, dispatch},
 };
 
@@ -16,8 +18,13 @@ impl Workspace {
             .as_ref()
             .and_then(|main| main.file_name())
             .map(|name| name.to_string_lossy().into_owned());
-
-        let repository2 = "AAAAA";
+        // Color de la barra del proyecto: el guardado, o el gris de siempre.
+        let fondo: Hsla = self
+            .project_color
+            .read(cx)
+            .value()
+            .unwrap_or_else(|| rgb(FONDO_POR_DEFECTO).into());
+        let texto = texto_sobre(fondo);
 
         div()
             .flex()
@@ -38,10 +45,11 @@ impl Workspace {
                     .h(px(34.0))
                     .px_3()
                     //No perder de vista esta linea, dado que la voy a modificar despues
-                    .bg(gpui::white())
+                    .bg(fondo)
+                    .text_color(texto)
                     .border_b_1()
                     .border_color(rgb(0x2b2b2b))
-                    .hover(|el| el.bg(rgb(0x2a2d2e)))
+                    .hover(move |el| el.bg(fondo.opacity(0.85)))
                     .on_click(dispatch(OpenRepository))
                     .child(
                         div()
@@ -50,10 +58,23 @@ impl Workspace {
                     )
                     .child(
                         div()
+                            .flex()
                             .flex_none()
-                            .text_xs()
-                            .text_color(rgb(0x858585))
-                            .child("⌘O  ▾"),
+                            .items_center()
+                            .gap_2()
+                            // Cuadrito para elegir el color de esta barra; solo con un proyecto abierto.
+                            .when(self.main.is_some(), |el| {
+                                el.child(
+                                    div()
+                                        .id("project-color")
+                                        // Que el clic en el cuadrito no llegue a la barra
+                                        // (que abriría «Abrir proyecto…»).
+                                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                                        .on_click(|_, _, cx| cx.stop_propagation())
+                                        .child(ColorPicker::new(&self.project_color).xsmall()),
+                                )
+                            })
+                            .child(div().text_xs().text_color(texto.opacity(0.6)).child("⌘O  ▾")),
                     ),
             )
             .child(
