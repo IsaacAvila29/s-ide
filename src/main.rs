@@ -1,3 +1,4 @@
+mod appearance;
 mod claude;
 mod diff_view;
 mod editor;
@@ -15,7 +16,6 @@ mod keymap;
 mod layout;
 mod lsp;
 mod markdown_view;
-mod palette;
 mod picker;
 mod recent;
 mod sidebar;
@@ -70,7 +70,7 @@ fn main() {
         syntax::init();
         ghost::load();
         format::load();
-        palette::apply(palette::saved(), cx);
+        appearance::init(cx);
         keymap::init(cx);
 
         open_workspace_window(start_dir, cx);

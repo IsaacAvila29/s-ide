@@ -2,13 +2,13 @@
 //! archivos abiertos o diffs. Las pestañas se pueden arrastrar de un grupo a otro.
 
 use gpui::{
-    AnyElement, Context, MouseButton, Pixels, SharedString, Window, div, prelude::*, px,
+    AnyElement, Context, MouseButton, Pixels, SharedString, Window, div, prelude::*, px, rgb,
 };
 use gpui_kit::component::{h_resizable, resizable_panel};
 
 use crate::{
     file_menu::Target,
-    ghost, icons, palette,
+    ghost, icons,
     workspace::{TabView, Workspace},
 };
 
@@ -26,12 +26,12 @@ impl Render for DraggedTab {
             .px_3()
             .py_1()
             .rounded_sm()
-            .bg(palette::panel_bg())
+            .bg(rgb(0xece9d8))
             .border_1()
-            .border_color(palette::accent())
-            .text_color(palette::text())
-            .text_size(px(palette::ui_size()))
-            .font_family(palette::ui_font())
+            .border_color(rgb(0x316ac5))
+            .text_color(rgb(0x000000))
+            .text_size(px(12.0))
+            .font_family("Tahoma")
             .child(self.title.clone())
     }
 }
@@ -67,7 +67,7 @@ impl Workspace {
         let several = agent.groups.len() > 1;
 
         let drop_here = |el: gpui::Stateful<gpui::Div>, cx: &mut Context<Self>| {
-            el.drag_over::<DraggedTab>(|style, _, _, _| style.bg(palette::hover_bg()))
+            el.drag_over::<DraggedTab>(|style, _, _, _| style.bg(rgb(0xe0e8f6)))
                 .on_drop(cx.listener(move |this, dragged: &DraggedTab, window, cx| {
                     this.move_tab(dragged.group, dragged.index, group, window, cx)
                 }))
@@ -82,12 +82,12 @@ impl Workspace {
                     .items_center()
                     .justify_center()
                     .p_4()
-                    .bg(palette::editor_bg())
+                    .bg(rgb(0xffffff))
                     .border_l_1()
-                    .border_color(palette::border())
+                    .border_color(rgb(0xaca899))
                     .overflow_hidden()
                     .text_center()
-                    .text_color(palette::text_muted())
+                    .text_color(rgb(0x6d6d6d))
                     .capture_any_mouse_down(cx.listener(move |this, _, _, cx| {
                         this.set_active_group(group, cx)
                     })),
@@ -122,19 +122,19 @@ impl Workspace {
                     .pl_3()
                     .pr_1()
                     .border_r_1()
-                    .border_color(palette::border())
+                    .border_color(rgb(0xaca899))
                     .text_color(if selected && is_active_group {
-                        palette::text()
+                        rgb(0x000000)
                     } else {
-                        palette::text_muted()
+                        rgb(0x6d6d6d)
                     })
-                    .when(selected, |el| el.bg(palette::editor_bg()))
+                    .when(selected, |el| el.bg(rgb(0xffffff)))
                     // La pestaña activa del grupo activo lleva una línea de acento arriba.
                     .when(selected && is_active_group && several, |el| {
-                        el.border_t_1().border_color(palette::accent())
+                        el.border_t_1().border_color(rgb(0x316ac5))
                     })
                     .when(is_diff, |el| el.italic())
-                    .hover(|el| el.text_color(palette::text()))
+                    .hover(|el| el.text_color(rgb(0x000000)))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.activate_editor(group, index, window, cx)
                     }))
@@ -171,8 +171,8 @@ impl Workspace {
                             .when(!selected && !dirty, |el| {
                                 el.invisible().group_hover("editor-tab", |el| el.visible())
                             })
-                            .when(dirty, |el| el.text_color(palette::modified()))
-                            .hover(|el| el.bg(palette::selected_bg()).text_color(palette::text()))
+                            .when(dirty, |el| el.text_color(rgb(0x9b6a00)))
+                            .hover(|el| el.bg(rgb(0xc1d2ee)).text_color(rgb(0x000000)))
                             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 cx.stop_propagation();
@@ -202,8 +202,8 @@ impl Workspace {
                 .justify_center()
                 .size(px(24.0))
                 .rounded_sm()
-                .text_color(palette::text_muted())
-                .hover(|el| el.bg(palette::selected_bg()).text_color(palette::text()))
+                .text_color(rgb(0x6d6d6d))
+                .hover(|el| el.bg(rgb(0xc1d2ee)).text_color(rgb(0x000000)))
                 .child(label)
         };
 
@@ -213,9 +213,9 @@ impl Workspace {
             .flex()
             .flex_col()
             .size_full()
-            .bg(palette::editor_bg())
+            .bg(rgb(0xffffff))
             .border_l_1()
-            .border_color(palette::border())
+            .border_color(rgb(0xaca899))
             .capture_any_mouse_down(cx.listener(move |this, _, _, cx| {
                 this.set_active_group(group, cx)
             }))
@@ -225,9 +225,9 @@ impl Workspace {
                     .flex_none()
                     .items_center()
                     .h(px(32.0))
-                    .bg(palette::panel_bg())
+                    .bg(rgb(0xece9d8))
                     .border_b_1()
-                    .border_color(palette::border())
+                    .border_color(rgb(0xaca899))
                     .child(drop_here(
                         div()
                             .id(("editor-tabs", group))
@@ -287,7 +287,7 @@ impl Workspace {
                     .text_xs()
                     .justify_between()
                     .gap_2()
-                    .text_color(palette::text_muted())
+                    .text_color(rgb(0x6d6d6d))
                     .child(div().truncate().child(path.replace('/', " › ")))
                     .child(div().flex_none().child(status)),
             )
@@ -306,9 +306,9 @@ fn empty_editor() -> gpui::Div {
         .items_center()
         .justify_center()
         .p_4()
-        .bg(palette::editor_bg())
+        .bg(rgb(0xffffff))
         .border_l_1()
-        .border_color(palette::border())
-        .text_color(palette::text_muted())
+        .border_color(rgb(0xaca899))
+        .text_color(rgb(0x6d6d6d))
         .child("Cmd+O abre un proyecto")
 }

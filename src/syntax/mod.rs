@@ -6,7 +6,6 @@
 //! JavaScript o TypeScript trae reglas para JSX. Aquí se registran consultas completas:
 //! las de `gpui-kit` (copiadas de `gpui-component`, licencia Apache-2.0) más las de JSX.
 
-pub mod brackets;
 
 use gpui_kit::component::highlighter::{LanguageConfig, LanguageRegistry};
 

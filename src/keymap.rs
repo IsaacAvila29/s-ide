@@ -7,8 +7,6 @@
 use gpui::{Action, App, KeyBinding, Menu, MenuItem, NoAction};
 use gpui_kit::{actions, component::input};
 
-use crate::palette;
-
 actions!(
     s_ide,
     [
@@ -27,16 +25,10 @@ actions!(
         OpenRepository,
         OpenFile,
         CommandPalette,
-        SelectTheme,
         ToggleGhost,
         OpenLanguageServers,
         FormatDocument,
         ToggleFormatOnSave,
-        NextTheme,
-        UseTheme1,
-        UseTheme2,
-        UseTheme3,
-        UseTheme4,
         ToggleSidebar,
         FocusExplorer,
         FocusEditor,
@@ -135,7 +127,6 @@ pub fn init(cx: &mut App) {
         KeyBinding::new("cmd-o", OpenRepository, None),
         KeyBinding::new("cmd-p", OpenFile, None),
         KeyBinding::new("cmd-shift-p", CommandPalette, None),
-        KeyBinding::new("cmd-k cmd-t", SelectTheme, None),
         KeyBinding::new("cmd-b", ToggleSidebar, None),
         KeyBinding::new("ctrl-`", FocusTerminal, None),
         KeyBinding::new("ctrl-shift-`", NewTerminal, None),
@@ -250,10 +241,6 @@ pub fn init(cx: &mut App) {
 
     cx.on_action(|_: &Quit, cx| cx.quit());
     cx.on_action(|_: &NewWindow, cx| crate::open_workspace_window(None, cx));
-    cx.on_action(|_: &UseTheme1, cx| palette::apply(0, cx));
-    cx.on_action(|_: &UseTheme2, cx| palette::apply(1, cx));
-    cx.on_action(|_: &UseTheme3, cx| palette::apply(2, cx));
-    cx.on_action(|_: &UseTheme4, cx| palette::apply(3, cx));
     cx.on_action(|_: &ToggleGhost, cx| {
         crate::ghost::toggle();
         set_menus(cx);
@@ -264,36 +251,11 @@ pub fn init(cx: &mut App) {
         set_menus(cx);
         cx.refresh_windows();
     });
-    cx.on_action(|_: &NextTheme, cx| {
-        let current = palette::THEMES
-            .iter()
-            .position(|theme| theme.name == palette::current().name)
-            .unwrap_or(0);
-        palette::apply((current + 1) % palette::THEMES.len(), cx);
-    });
     set_menus(cx);
 }
 
-/// Barra de menús de macOS. Se vuelve a montar al cambiar de tema para mover la marca.
+/// Barra de menús de macOS. Se vuelve a montar al cambiar una opción para mover la marca.
 pub fn set_menus(cx: &mut App) {
-    let active = palette::current().name;
-    let use_theme: [Box<dyn Action>; 4] =
-        [Box::new(UseTheme1), Box::new(UseTheme2), Box::new(UseTheme3), Box::new(UseTheme4)];
-    let mut themes: Vec<MenuItem> = palette::THEMES
-        .iter()
-        .zip(use_theme)
-        .map(|(theme, action)| MenuItem::Action {
-            name: theme.name.into(),
-            action,
-            os_action: None,
-            checked: theme.name == active,
-            disabled: false,
-        })
-        .collect();
-    themes.push(MenuItem::separator());
-    themes.push(MenuItem::action("Tema siguiente", NextTheme));
-    themes.push(MenuItem::action("Elegir tema…", SelectTheme));
-
     cx.set_menus([
         Menu::new("S-IDE").items([MenuItem::action("Salir de S-IDE", Quit)]),
         Menu::new("Archivo").items([
@@ -322,8 +284,6 @@ pub fn set_menus(cx: &mut App) {
             MenuItem::action("Copiar al Escritorio", CopyToDesktop),
         ]),
         Menu::new("Ver").items([
-            MenuItem::submenu(Menu::new("Tema").items(themes)),
-            MenuItem::separator(),
             MenuItem::Action {
                 name: "Sugerencias fantasma de Claude".into(),
                 action: Box::new(ToggleGhost),
@@ -359,8 +319,6 @@ pub fn commands() -> Vec<(&'static str, &'static str, Box<dyn Action>)> {
         ("Nueva ventana", "⇧⌘N", Box::new(NewWindow)),
         ("Abrir proyecto (recientes o carpeta)…", "⌘O", Box::new(OpenRepository)),
         ("Ir a archivo…", "⌘P", Box::new(OpenFile)),
-        ("Cambiar tema de color", "⌘K ⌘T", Box::new(SelectTheme)),
-        ("Tema siguiente", "", Box::new(NextTheme)),
         ("Nuevo agente (rama + worktree)", "", Box::new(NewAgent)),
         ("Cerrar agente y borrar su worktree", "", Box::new(CloseAgent)),
         ("Nueva terminal", "⌃⇧`", Box::new(NewTerminal)),

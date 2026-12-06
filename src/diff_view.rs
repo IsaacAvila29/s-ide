@@ -4,12 +4,11 @@ use std::{path::PathBuf, rc::Rc};
 
 use gpui::{
     App, Context, EventEmitter, FocusHandle, Focusable, ListHorizontalSizingBehavior, SharedString,
-    Window, div, prelude::*, px, uniform_list,
+    Window, div, prelude::*, px, rgb, uniform_list,
 };
 
 use crate::{
     git::{self, DiffLine, DiffLineKind},
-    palette,
 };
 
 pub enum DiffEvent {
@@ -111,7 +110,7 @@ impl Render for DiffView {
             Some(error) => div()
                 .flex_1()
                 .p_4()
-                .text_color(palette::removed())
+                .text_color(rgb(0xc00000))
                 .child(error.clone())
                 .into_any_element(),
             None => {
@@ -133,7 +132,7 @@ impl Render for DiffView {
             .flex()
             .flex_col()
             .size_full()
-            .bg(palette::editor_bg())
+            .bg(rgb(0xffffff))
             .child(
                 div()
                     .flex()
@@ -145,8 +144,8 @@ impl Render for DiffView {
                     .px_3()
                     .text_xs()
                     .border_b_1()
-                    .border_color(palette::border())
-                    .text_color(palette::text_muted())
+                    .border_color(rgb(0xaca899))
+                    .text_color(rgb(0x6d6d6d))
                     .child(
                         div()
                             .flex()
@@ -156,8 +155,8 @@ impl Render for DiffView {
                                 true => "Cambios en stage (índice ↔ HEAD)",
                                 false => "Cambios sin stage (carpeta de trabajo ↔ índice)",
                             }))
-                            .child(div().text_color(palette::added()).child(format!("+{added}")))
-                            .child(div().text_color(palette::removed()).child(format!("−{removed}"))),
+                            .child(div().text_color(rgb(0x008000)).child(format!("+{added}")))
+                            .child(div().text_color(rgb(0xc00000)).child(format!("−{removed}"))),
                     )
                     .when(!deleted, |el| {
                         el.child(
@@ -166,7 +165,7 @@ impl Render for DiffView {
                                 .flex_none()
                                 .px_2()
                                 .rounded_sm()
-                                .hover(|el| el.bg(palette::selected_bg()).text_color(palette::text()))
+                                .hover(|el| el.bg(rgb(0xc1d2ee)).text_color(rgb(0x000000)))
                                 .on_click(cx.listener(move |_, _, _, cx| {
                                     cx.emit(DiffEvent::OpenFile(path.clone()))
                                 }))
@@ -180,8 +179,8 @@ impl Render for DiffView {
                     .flex_col()
                     .flex_1()
                     .min_h_0()
-                    .font_family(palette::mono_font())
-                    .text_size(px(palette::mono_size()))
+                    .font_family("Courier New")
+                    .text_size(px(13.0))
                     .child(body),
             )
     }
@@ -205,27 +204,27 @@ fn render_line(line: &DiffLine) -> gpui::AnyElement {
             .pr_2()
             .flex()
             .justify_end()
-            .text_color(palette::text_muted())
+            .text_color(rgb(0x6d6d6d))
             .child(n.map(|n| n.to_string()).unwrap_or_default())
     };
     let (sign, color, background) = match line.kind {
-        DiffLineKind::Added => ("+", palette::text(), Some(palette::added().opacity(0.14))),
-        DiffLineKind::Removed => ("−", palette::text(), Some(palette::removed().opacity(0.14))),
-        DiffLineKind::Hunk => ("", palette::accent(), Some(palette::hover_bg())),
-        DiffLineKind::Note => ("", palette::text_muted(), None),
-        DiffLineKind::Context => (" ", palette::text(), None),
+        DiffLineKind::Added => ("+", rgb(0x000000), Some(rgb(0x008000).opacity(0.14))),
+        DiffLineKind::Removed => ("−", rgb(0x000000), Some(rgb(0xc00000).opacity(0.14))),
+        DiffLineKind::Hunk => ("", rgb(0x316ac5), Some(rgb(0xe0e8f6))),
+        DiffLineKind::Note => ("", rgb(0x6d6d6d), None),
+        DiffLineKind::Context => (" ", rgb(0x000000), None),
     };
     let text = display_text(line);
     div()
         .flex()
-        .h(px(palette::mono_size() * 1.5))
+        .h(px(13.0 * 1.5))
         .items_center()
         .whitespace_nowrap()
         .text_color(color)
         .when_some(background, |el, bg| el.bg(bg))
         .child(number(line.old))
         .child(number(line.new))
-        .child(div().flex_none().w(px(16.0)).text_color(palette::text_muted()).child(sign))
+        .child(div().flex_none().w(px(16.0)).text_color(rgb(0x6d6d6d)).child(sign))
         .child(div().flex_none().pr_4().child(text))
         .into_any_element()
 }

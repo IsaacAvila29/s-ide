@@ -1,13 +1,11 @@
 //! Barra de estado, al pie de la ventana: rama de git, sincronización con el remoto,
 //! cambios pendientes y el repositorio y pull request de GitHub.
 
-use gpui::{AnyElement, Context, SharedString, div, prelude::*, px};
+use gpui::{AnyElement, Context, SharedString, div, prelude::*, px, rgb};
 
 use crate::{
     git::PullRequestState,
-    keymap::SelectTheme,
-    palette,
-    workspace::{Workspace, dispatch},
+    workspace::Workspace,
 };
 
 /// Una celda de la barra; con `url`, un clic la abre en el navegador.
@@ -20,11 +18,11 @@ fn cell(id: &'static str, text: impl Into<SharedString>, url: Option<String>) ->
         .h_full()
         .px_2()
         .border_r_1()
-        .border_color(palette::border())
+        .border_color(rgb(0xaca899))
         .child(text.into());
     match url {
         Some(url) => cell
-            .hover(|el| el.bg(palette::hover_bg()))
+            .hover(|el| el.bg(rgb(0xe0e8f6)))
             .on_click(move |_, _, cx| cx.open_url(&url))
             .into_any_element(),
         None => cell.into_any_element(),
@@ -104,25 +102,11 @@ impl Workspace {
             .items_center()
             .justify_between()
             .h(px(22.0))
-            .bg(palette::panel_bg())
+            .bg(rgb(0xece9d8))
             .border_t_1()
-            .border_color(palette::border())
+            .border_color(rgb(0xaca899))
             .text_xs()
             .child(div().flex().items_center().h_full().min_w_0().overflow_hidden().children(cells))
-            .child(
-                div()
-                    .id("status-theme")
-                    .flex()
-                    .flex_none()
-                    .items_center()
-                    .h_full()
-                    .px_2()
-                    .border_l_1()
-                    .border_color(palette::border())
-                    .hover(|el| el.bg(palette::hover_bg()))
-                    .on_click(dispatch(SelectTheme))
-                    .child(format!("Tema: {} ▾", palette::current().name)),
-            )
             .into_any_element()
     }
 }

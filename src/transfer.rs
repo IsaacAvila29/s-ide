@@ -6,12 +6,11 @@ use std::{path::PathBuf, time::Duration};
 
 use gpui::{
     ClipboardEntry, Context, ExternalDragPayload, FileDragPaths, PathPromptOptions, SharedString,
-    Window, div, prelude::*, px,
+    Window, div, prelude::*, px, rgb,
 };
 
 use crate::{
     fsops::{self, Transfer},
-    palette,
     workspace::Workspace,
 };
 
@@ -39,12 +38,12 @@ impl Render for DraggedEntry {
             .px_3()
             .py_1()
             .rounded_sm()
-            .bg(palette::panel_bg())
+            .bg(rgb(0xece9d8))
             .border_1()
-            .border_color(palette::accent())
-            .text_color(palette::text())
-            .text_size(px(palette::ui_size()))
-            .font_family(palette::ui_font())
+            .border_color(rgb(0x316ac5))
+            .text_color(rgb(0x000000))
+            .text_size(px(12.0))
+            .font_family("Tahoma")
             .child(name)
     }
 }

@@ -3,11 +3,10 @@
 
 use gpui::{
     App, Context, Entity, EventEmitter, FocusHandle, Focusable, SharedString, Subscription,
-    Window, div, prelude::*, px,
+    Window, div, prelude::*, px, rgb,
 };
 use gpui_kit::component::input::{Escape, Input, InputEvent, InputState, MoveDown, MoveUp};
 
-use crate::palette;
 
 const VISIBLE_ROWS: usize = 12;
 const MAX_MATCHES: usize = 200;
@@ -143,12 +142,12 @@ impl Render for Picker {
                     .gap_3()
                     .h(px(26.0))
                     .px_3()
-                    .when(row == self.selected, |el| el.bg(palette::selected_bg()))
-                    .hover(|el| el.bg(palette::hover_bg()))
+                    .when(row == self.selected, |el| el.bg(rgb(0xc1d2ee)))
+                    .hover(|el| el.bg(rgb(0xe0e8f6)))
                     .on_click(cx.listener(move |this, _, _, cx| this.confirm_row(row, cx)))
                     .child(div().truncate().child(item.label.clone()))
                     .children(item.detail.clone().map(|detail| {
-                        div().flex_none().text_color(palette::text_muted()).child(detail)
+                        div().flex_none().text_color(rgb(0x6d6d6d)).child(detail)
                     }))
                     .into_any_element()
             })
@@ -171,9 +170,9 @@ impl Render for Picker {
             .flex()
             .flex_col()
             .w(px(560.0))
-            .bg(palette::panel_bg())
+            .bg(rgb(0xece9d8))
             .border_1()
-            .border_color(palette::border())
+            .border_color(rgb(0xaca899))
             .rounded_md()
             .shadow_lg()
             .overflow_hidden()
@@ -193,15 +192,15 @@ impl Render for Picker {
                             .justify_center()
                             .size(px(24.0))
                             .rounded_sm()
-                            .text_color(palette::text_muted())
-                            .hover(|el| el.bg(palette::selected_bg()).text_color(palette::text()))
+                            .text_color(rgb(0x6d6d6d))
+                            .hover(|el| el.bg(rgb(0xc1d2ee)).text_color(rgb(0x000000)))
                             .on_click(cx.listener(|_, _, _, cx| cx.emit(PickerEvent::Dismiss)))
                             .child("×"),
                     ),
             )
             .children(rows)
             .children(self.hint.clone().filter(|_| self.items.is_empty()).map(|hint| {
-                div().px_3().pb_2().text_color(palette::text_muted()).child(hint)
+                div().px_3().pb_2().text_color(rgb(0x6d6d6d)).child(hint)
             }))
     }
 }

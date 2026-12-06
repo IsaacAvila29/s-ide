@@ -1,10 +1,9 @@
 //! Barra lateral: un agente por worktree.
 
-use gpui::{AnyElement, Context, MouseButton, div, prelude::*, px};
+use gpui::{AnyElement, Context, MouseButton, div, linear_color_stop, linear_gradient, prelude::*, px, rgb};
 
 use crate::{
     keymap::{NewAgent, OpenRepository},
-    palette,
     workspace::{SidebarView, Workspace, dispatch},
 };
 
@@ -18,14 +17,17 @@ impl Workspace {
             .and_then(|main| main.file_name())
             .map(|name| name.to_string_lossy().into_owned());
 
+        let repository2 = "AAAAA";
+
         div()
             .flex()
             .flex_col()
             .size_full()
-            .bg(palette::sidebar_bg())
+            .bg(rgb(0xffffff))
             .border_r_1()
-            .border_color(palette::border())
+            .border_color(rgb(0xaca899))
             .child(
+                //Esta es la parte donde se pone el nombre del proyecto
                 div()
                     .id("project")
                     .flex()
@@ -35,10 +37,11 @@ impl Workspace {
                     .gap_2()
                     .h(px(34.0))
                     .px_3()
-                    .bg(palette::panel_bg())
+                    //No perder de vista esta linea, dado que la voy a modificar despues
+                    .bg(gpui::white())
                     .border_b_1()
-                    .border_color(palette::border())
-                    .hover(|el| el.bg(palette::hover_bg()))
+                    .border_color(rgb(0xaca899))
+                    .hover(|el| el.bg(rgb(0xe0e8f6)))
                     .on_click(dispatch(OpenRepository))
                     .child(
                         div()
@@ -49,7 +52,7 @@ impl Workspace {
                         div()
                             .flex_none()
                             .text_xs()
-                            .text_color(palette::text_muted())
+                            .text_color(rgb(0x6d6d6d))
                             .child("⌘O  ▾"),
                     ),
             )
@@ -63,9 +66,9 @@ impl Workspace {
                     .pl_3()
                     .pr_1()
                     .text_xs()
-                    .bg(palette::header_bg())
-                    .text_color(palette::header_text())
-                    .when(palette::header_bold(), |el| el.font_weight(gpui::FontWeight::BOLD))
+                    .bg(linear_gradient(90.0, linear_color_stop(rgb(0x0a246a), 0.0), linear_color_stop(rgb(0xa6caf0), 1.0)))
+                    .text_color(rgb(0xffffff))
+                    .font_weight(gpui::FontWeight::BOLD)
                     .child("AGENTES")
                     .child(
                         div()
@@ -76,7 +79,7 @@ impl Workspace {
                             .size(px(22.0))
                             .rounded_sm()
                             .text_sm()
-                            .hover(|el| el.bg(palette::selected_bg()).text_color(palette::text()))
+                            .hover(|el| el.bg(rgb(0xc1d2ee)).text_color(rgb(0x000000)))
                             .on_click(dispatch(NewAgent))
                             .child("+"),
                     ),
@@ -94,9 +97,9 @@ impl Workspace {
                     .flex_none()
                     .p_2()
                     .border_t_1()
-                    .border_color(palette::border())
+                    .border_color(rgb(0xaca899))
                     .text_xs()
-                    .text_color(palette::removed())
+                    .text_color(rgb(0xc00000))
                     .child(message)
             }))
             .children(self.notice.clone().map(|notice| {
@@ -104,9 +107,9 @@ impl Workspace {
                     .flex_none()
                     .p_2()
                     .border_t_1()
-                    .border_color(palette::border())
+                    .border_color(rgb(0xaca899))
                     .text_xs()
-                    .text_color(palette::text_muted())
+                    .text_color(rgb(0x6d6d6d))
                     .child(notice)
             }))
             .into_any_element()
@@ -124,9 +127,9 @@ impl Workspace {
                 .h_full()
                 .px_2()
                 .border_b_2()
-                .border_color(if selected { palette::accent() } else { gpui::transparent_black() })
-                .text_color(if selected { palette::header_text() } else { palette::text_muted() })
-                .hover(|el| el.text_color(palette::text()))
+                .border_color(if selected { rgb(0x316ac5).into() } else { gpui::transparent_black() })
+                .text_color(if selected { rgb(0xffffff) } else { rgb(0x6d6d6d) })
+                .hover(|el| el.text_color(rgb(0x000000)))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.sidebar_view = view;
                     if view == SidebarView::SourceControl {
@@ -148,10 +151,10 @@ impl Workspace {
             .h(px(28.0))
             .px_1()
             .border_t_1()
-            .border_color(palette::border())
+            .border_color(rgb(0xaca899))
             .text_xs()
-            .bg(palette::header_bg())
-            .when(palette::header_bold(), |el| el.font_weight(gpui::FontWeight::BOLD))
+            .bg(linear_gradient(90.0, linear_color_stop(rgb(0x0a246a), 0.0), linear_color_stop(rgb(0xa6caf0), 1.0)))
+            .font_weight(gpui::FontWeight::BOLD)
             .child(tab("sidebar-files", "ARCHIVOS".to_string(), SidebarView::Files, cx))
             .when(self.is_repository, |el| {
                 el.child(tab("sidebar-scm", changes_label, SidebarView::SourceControl, cx))
@@ -166,14 +169,14 @@ impl Workspace {
         let files = agent.changes.files.len();
 
         let stats = if files == 0 {
-            div().text_color(palette::text_muted()).child("sin cambios")
+            div().text_color(rgb(0x6d6d6d)).child("sin cambios")
         } else {
             div()
                 .flex()
                 .gap_2()
-                .child(div().text_color(palette::added()).child(format!("+{added}")))
-                .child(div().text_color(palette::removed()).child(format!("−{removed}")))
-                .child(div().text_color(palette::text_muted()).child(if files == 1 {
+                .child(div().text_color(rgb(0x008000)).child(format!("+{added}")))
+                .child(div().text_color(rgb(0xc00000)).child(format!("−{removed}")))
+                .child(div().text_color(rgb(0x6d6d6d)).child(if files == 1 {
                     "1 archivo".to_string()
                 } else {
                     format!("{files} archivos")
@@ -191,9 +194,9 @@ impl Workspace {
             .pr_1()
             .py_1()
             .border_l_2()
-            .border_color(if active { palette::accent() } else { palette::sidebar_bg() })
-            .when(active, |el| el.bg(palette::selected_bg()))
-            .hover(|el| el.bg(palette::hover_bg()))
+            .border_color(if active { rgb(0x316ac5) } else { rgb(0xffffff) })
+            .when(active, |el| el.bg(rgb(0xc1d2ee)))
+            .hover(|el| el.bg(rgb(0xe0e8f6)))
             .on_click(cx.listener(move |this, _, window, cx| this.select_agent(index, window, cx)))
             .child(
                 div()
@@ -210,7 +213,7 @@ impl Workspace {
                                     div()
                                         .flex_none()
                                         .text_xs()
-                                        .text_color(palette::text_muted())
+                                        .text_color(rgb(0x6d6d6d))
                                         .child("principal"),
                                 )
                             }),
@@ -227,10 +230,10 @@ impl Workspace {
                         .justify_center()
                         .size(px(20.0))
                         .rounded_sm()
-                        .text_color(palette::text_muted())
+                        .text_color(rgb(0x6d6d6d))
                         .invisible()
                         .group_hover("agent", |el| el.visible())
-                        .hover(|el| el.bg(palette::selected_bg()).text_color(palette::text()))
+                        .hover(|el| el.bg(rgb(0xc1d2ee)).text_color(rgb(0x000000)))
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                         .on_click(cx.listener(move |this, _, window, cx| {
                             cx.stop_propagation();

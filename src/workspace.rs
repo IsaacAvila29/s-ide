@@ -10,7 +10,7 @@ use std::{
 use gpui::{
     Action, AnyElement, App, Context, Entity, EntityId, FocusHandle, Focusable,
     PathPromptOptions, Pixels, PromptLevel, ScrollHandle, SharedString, Subscription, Task,
-    Window, div, prelude::*, px,
+    Window, div, prelude::*, px, rgb,
 };
 use gpui_kit::component::{
     h_resizable,
@@ -25,7 +25,6 @@ use crate::{
     explorer,
     git::{self, BranchInfo, Changes, FileStatus, PullRequest, Worktree},
     keymap::{self, *},
-    palette,
     picker::{Picker, PickerEvent, PickerItem},
     recent,
     terminal::{TerminalTabs, TerminalTabsEmptied},
@@ -271,7 +270,6 @@ pub(crate) enum PickerKind {
     OpenProject(Vec<PathBuf>),
     OpenFile(Vec<String>),
     Commands,
-    Theme,
     NewAgent,
     GoToLine,
 }
@@ -1640,11 +1638,6 @@ impl Workspace {
                     window.dispatch_action(action, cx);
                 }
             }
-            PickerKind::Theme => {
-                if let Some(index) = *index {
-                    palette::apply(index, cx);
-                }
-            }
             PickerKind::NewAgent => self.create_agent(query, window, cx),
             PickerKind::NewEntry { dir, folder } => self.create_entry(dir, folder, query, window, cx),
             PickerKind::Rename { path } => self.rename_entry(path, query, cx),
@@ -1678,18 +1671,6 @@ impl Workspace {
         self.open_picker(PickerKind::Commands, "Escribe un comando…", items, None, window, cx);
     }
 
-    fn open_theme_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let active = palette::current().name;
-        let items = palette::THEMES
-            .iter()
-            .map(|theme| PickerItem {
-                label: theme.name.into(),
-                detail: (theme.name == active).then(|| "activo".into()),
-            })
-            .collect();
-        self.open_picker(PickerKind::Theme, "Elegir tema…", items, None, window, cx);
-    }
-
     /// Grupo e índice de la pestaña activa.
     pub(crate) fn active_tab_position(&self) -> Option<(usize, usize)> {
         let agent = self.active_agent()?;
@@ -1706,8 +1687,8 @@ impl Workspace {
                 .items_center()
                 .justify_center()
                 .border_l_1()
-                .border_color(palette::border())
-                .text_color(palette::text_muted())
+                .border_color(rgb(0xaca899))
+                .text_color(rgb(0x6d6d6d))
                 .child("Cmd+O abre un proyecto")
                 .into_any_element();
         };
@@ -1794,10 +1775,10 @@ impl Render for Workspace {
             .flex()
             .flex_col()
             .size_full()
-            .bg(palette::editor_bg())
-            .text_color(palette::text())
-            .font_family(palette::ui_font())
-            .text_size(px(palette::ui_size()))
+            .bg(rgb(0xffffff))
+            .text_color(rgb(0x000000))
+            .font_family("Tahoma")
+            .text_size(px(12.0))
             .on_action(cx.listener(|this, _: &Quit, window, cx| {
                 if this.confirm_quit(window, cx) {
                     cx.quit();
@@ -1832,9 +1813,6 @@ impl Render for Workspace {
                         cx.notify();
                     }
                 }
-            }))
-            .on_action(cx.listener(|this, _: &SelectTheme, window, cx| {
-                this.open_theme_picker(window, cx)
             }))
             .on_action(cx.listener(|this, _: &CommandPalette, window, cx| {
                 this.open_command_palette(window, cx)

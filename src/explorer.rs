@@ -3,14 +3,14 @@
 use std::collections::{HashMap, HashSet};
 
 use gpui::{
-    AnyElement, Context, ExternalPaths, Hsla, MouseButton, MouseDownEvent, div, prelude::*, px,
+    AnyElement, Context, ExternalPaths, Hsla, MouseButton, MouseDownEvent, div, prelude::*, px, rgb,
 };
 
 use crate::{
     file_menu::Target,
     fsops::{self, Transfer},
     git::ChangeKind,
-    icons, palette,
+    icons,
     transfer::DraggedEntry,
     workspace::Workspace,
 };
@@ -86,9 +86,9 @@ pub(crate) fn ancestors(path: &str) -> impl Iterator<Item = String> + '_ {
 
 pub(crate) fn kind_color(kind: ChangeKind) -> Hsla {
     match kind {
-        ChangeKind::Added | ChangeKind::Untracked => palette::added(),
-        ChangeKind::Deleted | ChangeKind::Conflicted => palette::removed(),
-        ChangeKind::Modified | ChangeKind::Renamed => palette::modified(),
+        ChangeKind::Added | ChangeKind::Untracked => rgb(0x008000).into(),
+        ChangeKind::Deleted | ChangeKind::Conflicted => rgb(0xc00000).into(),
+        ChangeKind::Modified | ChangeKind::Renamed => rgb(0x9b6a00).into(),
     }
 }
 
@@ -117,8 +117,8 @@ impl Workspace {
                 let kind = changed.get(row.path.as_str()).copied();
                 let color = match kind {
                     Some(kind) => kind_color(kind),
-                    None if row.is_dir && changed_dirs.contains(&row.path) => palette::modified(),
-                    None => palette::text(),
+                    None if row.is_dir && changed_dirs.contains(&row.path) => rgb(0x9b6a00).into(),
+                    None => rgb(0x000000).into(),
                 };
                 let marker = match (row.is_dir, agent.expanded.contains(&row.path)) {
                     (true, true) => "▾",
@@ -147,9 +147,9 @@ impl Workspace {
                     .pl(px(8.0 + row.depth as f32 * 12.0))
                     .pr_2()
                     .text_color(color)
-                    .when(is_open, |el| el.bg(palette::hover_bg()))
-                    .when(selected, |el| el.bg(palette::selected_bg()))
-                    .hover(|el| el.bg(palette::hover_bg()))
+                    .when(is_open, |el| el.bg(rgb(0xe0e8f6)))
+                    .when(selected, |el| el.bg(rgb(0xc1d2ee)))
+                    .hover(|el| el.bg(rgb(0xe0e8f6)))
                     .on_click(cx.listener({
                         let path = path.clone();
                         move |this, _, window, cx| {
@@ -160,8 +160,8 @@ impl Workspace {
                     // Escritorio) deja una copia.
                     .on_drag(dragged, |entry, _, _, cx| cx.new(|_| entry.clone()))
                     .external_drag_payload(|entry: &DraggedEntry, _, _| entry.external_payload())
-                    .drag_over::<DraggedEntry>(|style, _, _, _| style.bg(palette::selected_bg()))
-                    .drag_over::<ExternalPaths>(|style, _, _, _| style.bg(palette::selected_bg()))
+                    .drag_over::<DraggedEntry>(|style, _, _, _| style.bg(rgb(0xc1d2ee)))
+                    .drag_over::<ExternalPaths>(|style, _, _, _| style.bg(rgb(0xc1d2ee)))
                     .on_drop(cx.listener({
                         let dir = drop_dir.clone();
                         move |this, entry: &DraggedEntry, _, cx| {
@@ -192,7 +192,7 @@ impl Workspace {
                             .flex_none()
                             .w(px(12.0))
                             .text_xs()
-                            .text_color(palette::text_muted())
+                            .text_color(rgb(0x6d6d6d))
                             .child(marker),
                     )
                     .child(icons::icon(icon))
@@ -219,8 +219,8 @@ impl Workspace {
                     .overflow_y_scroll()
                     .track_scroll(&self.tree_scroll)
                     // Soltar en el hueco bajo los archivos: a la raíz del proyecto.
-                    .drag_over::<ExternalPaths>(|style, _, _, _| style.bg(palette::hover_bg()))
-                    .drag_over::<DraggedEntry>(|style, _, _, _| style.bg(palette::hover_bg()))
+                    .drag_over::<ExternalPaths>(|style, _, _, _| style.bg(rgb(0xe0e8f6)))
+                    .drag_over::<DraggedEntry>(|style, _, _, _| style.bg(rgb(0xe0e8f6)))
                     .on_drop(cx.listener(|this, entry: &DraggedEntry, _, cx| {
                         this.move_entry(entry.path.clone(), String::new(), cx)
                     }))

@@ -399,8 +399,8 @@ fn build_frame(
     window: &mut Window,
     cx: &mut App,
 ) -> Frame {
-    let base_font = font(crate::palette::mono_font());
-    let font_size = px(crate::palette::mono_size());
+    let base_font = font("Courier New");
+    let font_size = px(13.0);
     let text_system = window.text_system().clone();
     let font_id = text_system.resolve_font(&base_font);
     let cell_width = text_system.em_advance(font_id, font_size).unwrap_or(font_size * 0.6);

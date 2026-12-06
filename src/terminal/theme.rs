@@ -1,4 +1,4 @@
-//! Colores de la terminal, según el tema activo.
+//! Colores de la terminal, al estilo de la consola cmd.exe de Windows XP.
 
 use alacritty_terminal::{
     term::color::Colors,
@@ -6,21 +6,21 @@ use alacritty_terminal::{
 };
 use gpui::{Hsla, Rgba};
 
-use crate::palette;
-
-pub use crate::palette::hex;
+pub fn hex(value: u32) -> Hsla {
+    gpui::rgb(value).into()
+}
 
 pub fn background() -> u32 {
-    palette::current().terminal_bg
+    0x000000
 }
 pub fn foreground() -> u32 {
-    palette::current().terminal_fg
+    0xc0c0c0
 }
 pub fn cursor() -> u32 {
-    palette::current().terminal_cursor
+    0xc0c0c0
 }
 pub fn selection() -> u32 {
-    palette::current().terminal_selection
+    0x316ac5
 }
 
 fn from_hex(value: u32) -> Rgb {
@@ -32,10 +32,17 @@ fn dim(color: Rgb) -> Rgb {
     Rgb { r: scale(color.r), g: scale(color.g), b: scale(color.b) }
 }
 
+/// Los 16 colores básicos: 8 normales y 8 brillantes. El azul es algo más claro que el VGA
+/// para que se lea sobre negro.
+const ANSI: [u32; 16] = [
+    0x000000, 0xc00000, 0x00a000, 0xa0a000, 0x2a5fd0, 0xa000a0, 0x00a0a0, 0xc0c0c0, 0x808080,
+    0xff4040, 0x40ff40, 0xffff40, 0x5c8cff, 0xff40ff, 0x40ffff, 0xffffff,
+];
+
 /// Color de la paleta xterm de 256 entradas.
 fn indexed(index: u8) -> Rgb {
     match index {
-        0..=15 => from_hex(palette::current().terminal_ansi[index as usize]),
+        0..=15 => from_hex(ANSI[index as usize]),
         16..=231 => {
             let i = index - 16;
             let level = |n: u8| if n == 0 { 0 } else { 55 + n * 40 };

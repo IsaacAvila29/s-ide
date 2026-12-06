@@ -4,13 +4,12 @@ use std::path::PathBuf;
 
 use gpui::{
     App, Context, Entity, EventEmitter, FocusHandle, Focusable, MouseButton, Subscription,
-    Window, div, prelude::*, px,
+    Window, div, prelude::*, px, rgb,
 };
 
 use super::{TerminalEvent, TerminalView};
 use crate::{
     keymap::{CloseTab, NewTerminal, NextTab, PrevTab, SplitTerminal},
-    palette,
 };
 
 struct Tab {
@@ -146,10 +145,10 @@ impl TerminalTabs {
             .pl_3()
             .pr_1()
             .border_r_1()
-            .border_color(palette::border())
-            .text_color(if active { palette::text() } else { palette::text_muted() })
-            .when(active, |tab| tab.bg(palette::editor_bg()))
-            .hover(|tab| tab.text_color(palette::text()))
+            .border_color(rgb(0xaca899))
+            .text_color(if active { rgb(0x000000) } else { rgb(0x6d6d6d) })
+            .when(active, |tab| tab.bg(rgb(0xffffff)))
+            .hover(|tab| tab.text_color(rgb(0x000000)))
             .on_click(cx.listener(move |this, _, window, cx| this.activate(index, window, cx)))
             .child(div().truncate().child(title))
             .child(
@@ -163,7 +162,7 @@ impl TerminalTabs {
                     .invisible()
                     .when(active, |close| close.visible())
                     .group_hover("terminal-tab", |close| close.visible())
-                    .hover(|close| close.bg(palette::selected_bg()))
+                    .hover(|close| close.bg(rgb(0xc1d2ee)))
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .on_click(cx.listener(move |this, _, window, cx| this.close(index, window, cx)))
                     .child("×"),
@@ -183,7 +182,7 @@ impl Render for TerminalTabs {
                 .flex()
                 .items_center()
                 .justify_center()
-                .text_color(palette::text_muted())
+                .text_color(rgb(0x6d6d6d))
                 .child(
                     self.error
                         .clone()
@@ -203,18 +202,18 @@ impl Render for TerminalTabs {
             .flex()
             .flex_col()
             .size_full()
-            .bg(palette::editor_bg())
+            .bg(rgb(0xffffff))
             .border_l_1()
-            .border_color(palette::border())
+            .border_color(rgb(0xaca899))
             .child(
                 div()
                     .flex()
                     .flex_none()
                     .items_center()
                     .h(px(32.0))
-                    .bg(palette::panel_bg())
+                    .bg(rgb(0xece9d8))
                     .border_b_1()
-                    .border_color(palette::border())
+                    .border_color(rgb(0xaca899))
                     .children(tabs)
                     .child(
                         div()
@@ -225,9 +224,9 @@ impl Render for TerminalTabs {
                             .size(px(24.0))
                             .mx_1()
                             .rounded_sm()
-                            .text_color(palette::text_muted())
+                            .text_color(rgb(0x6d6d6d))
                             .hover(|button| {
-                                button.bg(palette::selected_bg()).text_color(palette::text())
+                                button.bg(rgb(0xc1d2ee)).text_color(rgb(0x000000))
                             })
                             .on_click(cx.listener(|this, _, window, cx| this.add(window, cx)))
                             .child("+"),
@@ -240,9 +239,9 @@ impl Render for TerminalTabs {
                             .justify_center()
                             .size(px(24.0))
                             .rounded_sm()
-                            .text_color(palette::text_muted())
+                            .text_color(rgb(0x6d6d6d))
                             .hover(|button| {
-                                button.bg(palette::selected_bg()).text_color(palette::text())
+                                button.bg(rgb(0xc1d2ee)).text_color(rgb(0x000000))
                             })
                             // El foco pasa a esta división para que el espacio de trabajo
                             // sepa cuál partir.

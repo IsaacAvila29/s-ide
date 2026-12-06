@@ -61,7 +61,7 @@ El ejecutable se llama `side`, así que un proyecto se abre con `side .`, igual 
   «Mover archivos aquí…», «Copiar al Escritorio» y «Exportar a…». Si el nombre ya existe,
   se usa «nombre 2», como en Finder.
 - Abrir archivo rápido (⌘P) y paleta de comandos.
-- Temas (Oscuro, Clásico XP...).
+- Aspecto clásico de Windows XP, al estilo de Code::Blocks.
 - Proyectos recientes: sin argumentos, `side` abre la carpeta actual si es un repo, o el último
   proyecto.
 - En macOS, el icono del Dock muestra el número de compilación.

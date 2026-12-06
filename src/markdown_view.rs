@@ -9,11 +9,10 @@ use std::{
 
 use gpui::{
     App, Context, EventEmitter, FocusHandle, Focusable, ImageSource, SharedString, Task, Window,
-    div, prelude::*, px,
+    div, prelude::*, px, rgb,
 };
 use gpui_kit::component::text::{FrontmatterPlugin, MarkdownExtensions, TextView};
 
-use crate::palette;
 
 /// Archivos que se pueden ver como Markdown.
 pub fn is_markdown(path: &str) -> bool {
@@ -153,13 +152,13 @@ impl Render for MarkdownView {
             .h(px(26.0))
             .px_3()
             .text_xs()
-            .text_color(palette::text_muted())
+            .text_color(rgb(0x6d6d6d))
             .child(
                 div()
                     .id("markdown-open-source")
                     .px_2()
                     .rounded_sm()
-                    .hover(|el| el.bg(palette::selected_bg()).text_color(palette::text()))
+                    .hover(|el| el.bg(rgb(0xc1d2ee)).text_color(rgb(0x000000)))
                     .on_click(cx.listener(move |_, _, _, cx| {
                         cx.emit(MarkdownEvent::OpenSource(path.clone()))
                     }))
@@ -170,7 +169,7 @@ impl Render for MarkdownView {
             Some(error) => div()
                 .flex_1()
                 .p_4()
-                .text_color(palette::removed())
+                .text_color(rgb(0xc00000))
                 .child(error.clone())
                 .into_any_element(),
             None => {
@@ -214,8 +213,8 @@ impl Render for MarkdownView {
             .flex()
             .flex_col()
             .size_full()
-            .bg(palette::editor_bg())
-            .text_color(palette::text())
+            .bg(rgb(0xffffff))
+            .text_color(rgb(0x000000))
             .child(header)
             .child(body)
     }
